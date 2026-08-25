@@ -1,3 +1,22 @@
+const getHonorImage = (honor = {}) => {
+  const candidates = [
+    honor.image,
+    honor.imageUrl,
+    honor.image_url,
+    honor.certificateImage,
+    honor.certificate_image,
+    honor.thumbnail,
+    honor.cover,
+  ];
+  const image = candidates.find((value) => typeof value === 'string' && value.trim())?.trim() || '';
+  return /^(https?:\/\/|\/)/i.test(image) ? image : '';
+};
+
+export const normalizeHonor = (honor = {}) => ({
+  ...honor,
+  image: getHonorImage(honor),
+});
+
 export const DEFAULT_PROFILE = Object.freeze({
   name: 'Xaiver',
   tagline: '让精神创造触手可及。',
@@ -228,6 +247,6 @@ export const PUBLIC_PROFILE = Object.freeze({
 });
 
 export const getPublicHonors = () =>
-  PUBLIC_HONORS.filter((honor) => honor.visibility === 'public').sort(
-    (left, right) => left.order - right.order,
-  );
+  PUBLIC_HONORS.filter((honor) => honor.visibility === 'public')
+    .map(normalizeHonor)
+    .sort((left, right) => left.order - right.order);

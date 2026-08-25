@@ -1,5 +1,5 @@
 import defaultSiteLinks from '@/assets/siteLinks.json';
-import { DEFAULT_PROFILE, getPublicHonors } from '@/lib/profileContent.js';
+import { DEFAULT_PROFILE, getPublicHonors, normalizeHonor } from '@/lib/profileContent.js';
 import {
   DEFAULT_HOME_TEXT,
   getArticleUrl,
@@ -27,6 +27,29 @@ describe('home content helpers', () => {
     expect(honors.every((honor) => honor.visibility === 'public')).toBe(true);
   });
 
+  it('normalizes honor image fields for the public gallery', () => {
+    expect(
+      normalizeHonor({
+        id: 'honor-1',
+        title: '奖项',
+        image_url: ' https://cdn.example.com/certificate.jpg ',
+      }),
+    ).toMatchObject({
+      id: 'honor-1',
+      image: 'https://cdn.example.com/certificate.jpg',
+    });
+    expect(normalizeHonor({ title: '无图奖项' }).image).toBe('');
+    expect(normalizeHonor({ title: '不安全图片', image: 'javascript:alert(1)' }).image).toBe('');
+  });
+
+  it('keeps GitHub and the more-sites entry explicitly named', () => {
+    expect(defaultSiteLinks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'GitHub', link: 'https://github.com/Xaiver03/' }),
+        expect.objectContaining({ name: '更多站点', link: '/blog/link' }),
+      ]),
+    );
+  });
   it('uses configured home text without losing missing defaults', () => {
     const result = getHomeText({
       'home-texts': {

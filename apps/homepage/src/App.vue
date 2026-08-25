@@ -187,15 +187,34 @@
         </div>
 
         <div class="honors-grid">
-          <article v-for="honor in publicHonors" :key="honor.id" class="honor-card">
-            <span class="honor-category">{{ honor.category }}</span>
-            <h3>{{ honor.title }}</h3>
-            <p>{{ honor.summary }}</p>
-            <footer>
-              <span>{{ honor.issuer }}</span>
-              <span>{{ honor.level }} · {{ honor.date }}</span>
-            </footer>
-          </article>
+          <button
+            v-for="(honor, index) in publicHonors"
+            :key="honor.id"
+            class="honor-card"
+            :class="{ 'has-image': honor.image, [`honor-offset-${index % 5}`]: true }"
+            type="button"
+            :aria-label="`查看荣誉详情：${honor.title}`"
+            @click="openHonor(honor, $event.currentTarget)"
+            @keydown="handleHonorKeydown(honor, $event)"
+            @pointermove="handleTiltMove"
+            @pointerleave="resetInteractiveEffect"
+          >
+            <span v-if="honor.image" class="honor-image-wrap" aria-hidden="true">
+              <img
+                class="honor-image"
+                :src="honor.image"
+                alt=""
+                loading="lazy"
+                @error="handleHonorImageError"
+              />
+            </span>
+            <span class="honor-card-content">
+              <span class="honor-category">{{ honor.category }}</span>
+              <strong>{{ honor.title }}</strong>
+              <span class="honor-summary">{{ honor.summary }}</span>
+              <span class="honor-meta">{{ honor.level }} · {{ honor.date }}</span>
+            </span>
+          </button>
         </div>
       </section>
 
@@ -304,6 +323,33 @@
       </a>
     </nav>
 
+    <Teleport to="body">
+      <div
+        v-if="honorDialogOpen"
+        class="qr-dialog-backdrop honor-dialog-backdrop"
+        role="presentation"
+        @click.self="closeHonor"
+      >
+        <section
+          class="qr-dialog honor-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="honor-dialog-title"
+          tabindex="-1"
+          @keydown="handleHonorDialogKeydown"
+        >
+          <button class="qr-close" type="button" aria-label="关闭荣誉详情" @click="closeHonor">×</button>
+          <img v-if="activeHonor?.image" :src="activeHonor.image" :alt="`${activeHonor.title}证明图片`" />
+          <div class="honor-dialog-copy">
+            <span class="honor-category">{{ activeHonor?.category }}</span>
+            <h2 id="honor-dialog-title">{{ activeHonor?.title }}</h2>
+            <p>{{ activeHonor?.summary }}</p>
+            <small>{{ activeHonor?.issuer }} · {{ activeHonor?.level }} · {{ activeHonor?.date }}</small>
+          </div>
+        </section>
+      </div>
+    </Teleport>
+
     <div v-if="qrDialogOpen" class="qr-dialog-backdrop" @click.self="qrDialogOpen = false">
       <section class="qr-dialog" role="dialog" aria-modal="true" aria-label="公众号二维码">
         <button
@@ -342,7 +388,7 @@ import {
   normalizeSiteLink,
 } from '@/lib/homeContent';
 import { getHeaderScrollState, getMagneticOffset, getPointerEffect } from '@/lib/interaction';
-import { DEFAULT_PROFILE, getPublicHonors } from '@/lib/profileContent';
+import { DEFAULT_PROFILE, getPublicHonors, normalizeHonor } from '@/lib/profileContent';
 import defaultSiteLinks from '@/assets/siteLinks.json';
 import Background from '@/components/Background.vue';
 
@@ -362,6 +408,9 @@ const menuOpen = ref(false);
 const siteLinks = ref(defaultSiteLinks.map(normalizeSiteLink));
 const qrDialogOpen = ref(false);
 const qrImage = ref('/uploads/wechat-qr.jpg');
+const honorDialogOpen = ref(false);
+const activeHonor = ref(null);
+let honorDialogTrigger = null;
 
 // Profile 数据
 const profileName = ref(DEFAULT_PROFILE.name);
@@ -478,6 +527,7 @@ const parseProfileData = (config) => {
       if (Array.isArray(parsedHonors)) {
         publicHonors.value = parsedHonors
           .filter((honor) => honor?.visibility !== 'private')
+          .map(normalizeHonor)
           .sort((left, right) => (left.order || 0) - (right.order || 0));
       }
     }
@@ -551,6 +601,40 @@ const handleRouteClick = (link, event) => {
   qrImage.value = link.qrImage;
   qrDialogOpen.value = true;
 };
+
+const handleHonorImageError = (event) => {
+  event.currentTarget.closest('.honor-image-wrap')?.remove();
+};
+
+const openHonor = (honor, trigger) => {
+  activeHonor.value = honor;
+  honorDialogTrigger = trigger;
+  honorDialogOpen.value = true;
+  document.body.classList.add('dialog-open');
+  nextTick(() => document.querySelector('.honor-dialog')?.focus());
+};
+
+const closeHonor = () => {
+  honorDialogOpen.value = false;
+  activeHonor.value = null;
+  document.body.classList.remove('dialog-open');
+  nextTick(() => honorDialogTrigger?.focus?.());
+  honorDialogTrigger = null;
+};
+
+const handleHonorDialogKeydown = (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeHonor();
+  }
+};
+
+const handleHonorKeydown = (honor, event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  openHonor(honor, event.currentTarget);
+};
+
 
 const updateFavicon = (url) => {
   if (!url || typeof document === 'undefined') return;
@@ -1218,54 +1302,89 @@ onBeforeUnmount(() => {
 
 .honors-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.9rem;
 }
 
 .honor-card {
-  display: grid;
-  min-height: 12rem;
-  gap: 0.75rem;
-  padding: 1.35rem;
+  position: relative;
+  display: block;
+  grid-column: span 4;
+  min-height: 15rem;
+  padding: 0;
+  overflow: hidden;
   color: var(--ink);
+  text-align: left;
   background: rgb(246 247 241 / 72%);
   border: 1px solid rgb(255 255 255 / 72%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 86%),
     0 1.2rem 3rem rgb(23 32 29 / 8%);
-  backdrop-filter: blur(1rem) saturate(145%);
+  cursor: pointer;
+  transform: translateY(0) rotate(var(--honor-rotation, 0deg));
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  h3,
-  p {
-    margin: 0;
-  }
+  &:nth-child(3n + 2) { grid-column: span 5; min-height: 18rem; }
+  &:nth-child(3n + 3) { grid-column: span 3; min-height: 13rem; }
+  &.honor-offset-1 { --honor-rotation: -0.8deg; }
+  &.honor-offset-2 { --honor-rotation: 0.7deg; }
+  &.honor-offset-3 { --honor-rotation: -0.45deg; }
+  &.honor-offset-4 { --honor-rotation: 0.35deg; }
 
-  h3 {
-    font-size: clamp(1.15rem, 2vw, 1.55rem);
-    line-height: 1.2;
-  }
-
-  p {
-    color: var(--muted);
-    line-height: 1.65;
-  }
-
-  footer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.75rem;
-    align-items: end;
-    margin-top: auto;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-
-    span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+  &:hover,
+  &:focus-visible {
+    z-index: 1;
+    background: rgb(255 255 255 / 90%);
+    box-shadow: 0 1.6rem 3.6rem rgb(23 32 29 / 14%);
+    outline: none;
+    transform: translateY(-0.28rem) rotate(0deg) scale(1.015);
   }
 }
+
+.honor-image-wrap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--forest-deep);
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(180deg, rgb(16 44 39 / 8%), rgb(16 44 39 / 88%));
+  }
+}
+
+.honor-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 300ms ease;
+}
+
+.honor-card:hover .honor-image,
+.honor-card:focus-visible .honor-image { transform: scale(1.04); }
+
+.honor-card-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: inherit;
+  gap: 0.6rem;
+  align-content: end;
+  padding: 1.25rem;
+}
+
+.honor-card.has-image .honor-card-content { color: #f6f9ed; }
+.honor-card-content strong { font-size: clamp(1.1rem, 2vw, 1.45rem); line-height: 1.2; }
+.honor-summary { color: var(--muted); line-height: 1.55; }
+.honor-card.has-image .honor-summary,
+.honor-card.has-image .honor-meta { color: rgb(246 249 237 / 78%); }
+.honor-meta { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
 
 .honor-category {
   color: var(--forest);
@@ -1273,6 +1392,7 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: 0.06em;
 }
+.honor-card.has-image .honor-category { color: #b7e7ce; }
 
 .route-list {
   display: grid;
@@ -1471,6 +1591,32 @@ onBeforeUnmount(() => {
   }
 }
 
+.honor-dialog {
+  width: min(42rem, 100%);
+  max-height: min(90vh, 48rem);
+  overflow: auto;
+  text-align: left;
+
+  > img {
+    width: 100%;
+    max-height: 55vh;
+    object-fit: contain;
+    background: #fff;
+  }
+}
+
+.honor-dialog-copy {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.35rem 0.2rem 0.2rem;
+
+  h2,
+  p { margin: 0; }
+  h2 { font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.15; }
+  p { color: var(--muted); line-height: 1.7; }
+  small { color: var(--muted); font-weight: 700; }
+}
+
 .qr-close {
   position: absolute;
   top: 0.45rem;
@@ -1654,6 +1800,17 @@ onBeforeUnmount(() => {
     min-height: 7.2rem;
   }
 
+  .honors-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .honor-card,
+  .honor-card:nth-child(3n + 2),
+  .honor-card:nth-child(3n + 3) {
+    grid-column: auto;
+    min-height: 15rem;
+  }
+
   .route-visual {
     width: 2.8rem;
     height: 2.8rem;
@@ -1753,7 +1910,9 @@ onBeforeUnmount(() => {
   .hero-animate,
   .social-link,
   .legacy-glass-action,
-  .route-link {
+  .route-link,
+  .honor-card,
+  .honor-image {
     transform: none !important;
     animation: none !important;
   }
