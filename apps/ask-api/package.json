@@ -1,0 +1,14 @@
+{
+  "name": "ask-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "xaiverdeng.site /ask 问答后端：WeKnora 检索 + 生成，含限流与日预算",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

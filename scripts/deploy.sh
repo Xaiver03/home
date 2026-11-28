@@ -179,6 +179,19 @@ else
   pm2 start index.js --name ws-gateway --cwd "$REPO_DIR/services/ws-gateway" 2>&1 | tail -5
 fi
 
+# ask-api (/ask 问答后端：WeKnora 检索 + 生成)
+# 依赖与配置都在 apps/ask-api，.env 不入库，由服务器本地维护。
+if [ -f "$REPO_DIR/apps/ask-api/.env" ]; then
+  ( cd "$REPO_DIR/apps/ask-api" && npm install --omit=dev --no-audit --no-fund 2>&1 | tail -3 )
+  if pm2 list | grep -q "ask-api"; then
+    pm2 restart ask-api --update-env 2>&1 | tail -3
+  else
+    pm2 start server.js --name ask-api --cwd "$REPO_DIR/apps/ask-api" 2>&1 | tail -5
+  fi
+else
+  warn "apps/ask-api/.env 不存在，跳过 ask-api"
+fi
+
 sleep 2
 
 # blog-frontend Nuxt3 SSR
@@ -227,6 +240,7 @@ check_service "blog-frontend"  "http://127.0.0.1:3004/blog/"
 check_service "homepage"       "http://127.0.0.1:8085/admin/"  # /admin 走 blog-api 静态托管
 check_service "music-api"      "http://127.0.0.1:4000"
 check_service "ws-gateway"     "http://127.0.0.1:4010/health"
+check_service "ask-api"        "http://127.0.0.1:4020/ask-api/health"
 warn "若公网 WebSocket 不可用，请检查 Nginx /ws 是否已配置 Upgrade 反向代理"
 
 log "========== 部署完成 =========="

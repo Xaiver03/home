@@ -27,6 +27,7 @@
         <a href="/blog/" @click="menuOpen = false">博客</a>
         <a href="/blog/log/article" @click="menuOpen = false">文章</a>
         <a href="/blog/about" @click="menuOpen = false">关于我</a>
+        <a href="/ask" @click="menuOpen = false">问我</a>
         <a href="/blog/message" @click="menuOpen = false">留言板</a>
       </nav>
     </header>
@@ -111,6 +112,13 @@
                   @pointermove="handleMagneticMove"
                   @pointerleave="resetInteractiveEffect"
                   >认识作者 <span aria-hidden="true">→</span></a
+                >
+                <a
+                  class="secondary-action legacy-glass-action"
+                  href="/ask"
+                  @pointermove="handleMagneticMove"
+                  @pointerleave="resetInteractiveEffect"
+                  >问我的 AI 分身 <span aria-hidden="true">→</span></a
                 >
               </div>
             </div>
@@ -336,6 +344,13 @@
           <path d="M5 20.5a7 7 0 0 1 14 0" />
         </svg>
         <span>关于我</span>
+      </a>
+      <a class="mobile-tab-item" href="/ask" @click="menuOpen = false">
+        <svg class="mobile-tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 5.5h16v10H9.5L4 19z" />
+          <path d="M9.2 9.2h5.6M9.2 12h3.4" />
+        </svg>
+        <span>问我</span>
       </a>
       <a class="mobile-tab-item" href="/blog/message" @click="menuOpen = false">
         <svg class="mobile-tab-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -2135,8 +2150,8 @@ onBeforeUnmount(() => {
     left: 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.25rem;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.2rem;
     padding: 0.65rem 0.8rem calc(0.65rem + env(safe-area-inset-bottom));
     border-top: 1px solid rgb(184 244 204 / 18%);
     background: linear-gradient(180deg, rgb(8 18 15 / 78%), rgb(5 11 10 / 94%));

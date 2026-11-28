@@ -37,6 +37,7 @@ export default ({ mode }) => {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
             /^\/api/, // API 路径
+            /^\/ask/, // AI 分身问答页
             /^\/admin/, // 管理后台
             /^\/blog/, // 博客前台
             /^\/about/, // 博客-关于
