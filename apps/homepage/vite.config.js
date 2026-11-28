@@ -28,10 +28,10 @@ export default ({ mode }) => {
       }),
       // PWA已重新启用，但完全排除API路径
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         workbox: {
-          skipWaiting: false,
-          clientsClaim: false,
+          skipWaiting: true,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
 
           navigateFallback: '/index.html',
