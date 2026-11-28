@@ -157,3 +157,9 @@ keywords = ["em_"]
 [[rules.allowlists]]
 description = "ask.html 里的 embed 发布令牌是面向公网访客的公开标识，随页面一起下发，不是凭据；它只允许匿名问答，不含管理权限"
 paths = ['''apps/homepage/public/ask\.html$''']
+
+# ask.html 的 WeKnora embed 发布令牌是公开标识，随页面下发，仅允许匿名问答。
+# 内置 generic-api-key 会把它当成密钥，这里按路径放行（只放这一个文件，不做目录豁免）。
+[allowlist]
+description = "WeKnora embed 发布令牌所在页面"
+paths = ['''apps/homepage/public/ask\.html$''']
