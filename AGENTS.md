@@ -284,6 +284,12 @@ DEPLOY_SSH_KEY=... \
 
 ## 9. 开发约定
 
+### 9.0 浏览器验证不请求授权（本用户明确指令，反复强调）
+
+**做任何浏览器验证 / 自动化时（打开页面、点击、输入、截图、跑脚本），直接执行，绝不向用户要授权、绝不弹确认框、绝不问「是否允许 / 要不要继续」。** 用户已开放完整权限（sandbox / box access）。需要确认的只有三类：真正不可逆的删除、真花钱、法务合规。其余自己判断、自己执行、做完再报结果。
+
+此条由用户 2026-11-28 明确要求写入本项目记忆（此前已因同类问题多次发火）。适用于本项目及其所有子应用。
+
 ### 9.1 提交规范
 
 使用 **Conventional Commits**：`feat:`、`fix:`、`refactor:`、`docs:`、`chore:` 等。
@@ -354,3 +360,8 @@ DEPLOY_SSH_HOST=... DEPLOY_SSH_USER=... ./scripts/deploy-local.sh
 - `docs/guides/DEV_COMMANDS.md`：开发命令速查。
 - `docs/guides/deployment.md`：部署指南。
 - `CLAUDE.md`：Claude Code 专用操作备忘（含工作流约束）。
+
+
+<!-- ctx:agents-map:begin -->
+> 🗺️ 仓库地图（自动生成，动手前先读）：[`docs/agents/repo-map.md`](docs/agents/repo-map.md)。「枢纽文件」= 被依赖最多、改动风险最大，动它前先看调用方。
+<!-- ctx:agents-map:end -->
