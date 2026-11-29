@@ -1,203 +1,112 @@
-# PWA 更新机制使用指南
+# PWA 更新与缓存策略指南
 
-## 🚀 已实施的改进
+本文描述 `apps/homepage`（xaiverdeng.site）当前**实际生效**的 Service Worker 策略。
+所有配置以 `apps/homepage/vite.config.js` 与 `apps/homepage/src/main.js` 为准，本文是它们的说明。
 
-### 1. 智能更新机制
-- **用户确认更新**：改为 `registerType: "prompt"`，不再自动更新
-- **版本检测**：自动检测新版本并提示用户
-- **优雅降级**：Element Plus 不可用时使用原生 confirm
+## 一、当前策略（真实配置）
 
-### 2. 先进的缓存策略
-- **HTML**: NetworkFirst - 确保获取最新版本
-- **JS/CSS**: StaleWhileRevalidate - 使用缓存但后台更新
-- **图片**: CacheFirst - 长期缓存
-- **字体**: CacheFirst - 1年缓存
-- **API**: NetworkFirst - 5秒超时 + 5分钟缓存
+### 1. 更新模式：自动更新
 
-### 3. 版本管理
-- **版本号同步**：package.json 和 main.js 中的版本号一致
-- **构建时间戳**：每次构建生成唯一的 revision
-- **全局版本**：`window.APP_VERSION` 可供调试使用
+| 项 | 值 |
+|---|---|
+| `registerType` | `autoUpdate` |
+| `skipWaiting` | `true` |
+| `clientsClaim` | `true` |
+| `cleanupOutdatedCaches` | `true` |
 
-### 4. 紧急缓存清理
-- **缓存破坏工具**：`/cache-buster.js`
-- **URL参数触发**：`?clear-cache=true`
-- **手动清理函数**：`performFullCacheReset()`
+新版本 Service Worker 安装后立即接管，旧缓存自动清理，无需用户确认。
 
-## 🛠️ 使用方法
+### 2. 缓存策略
 
-### 正常更新流程
-1. 用户访问网站，PWA 后台检查更新
-2. 发现新版本时显示确认对话框
-3. 用户点击"立即更新"后自动刷新
-4. 显示"更新完成"提示
+| 资源 | 策略 | 缓存名 | 上限 |
+|---|---|---|---|
+| 入口/页面导航（`request.mode === 'navigate'`） | `NetworkFirst`（5 秒超时） | `page-cache` | 20 条 / 1 天 |
+| JS / CSS | `StaleWhileRevalidate` | `static-cache` | 100 条 / 1 天 |
+| 图片（png/jpg/svg/gif/ico/webp） | `CacheFirst` | `image-cache` | 100 条 / 30 天 |
 
-### 紧急缓存清理
-当遇到顽固缓存问题时，有3种清理方法：
+- 开启 `navigationPreload`：导航请求在 SW 启动前就开始，减少等待。
+- 预缓存（`globPatterns`）只包含 `js,css,ico,png,jpg,jpeg,svg,woff2`，**不包含 `html`**。
+- API 与后台路径不缓存：`/api`、`/ask`、`/admin`、`/blog`、`/about`、`/link`、`/log`、`/message`、`/reward`、`/_nuxt`、`/music`、`/static`、`/uploads` 全部在 `navigateFallbackDenylist` 中，且 JS/CSS 缓存规则用正则排除了 `mgmt|blog|api|music|static` 路径。
 
-#### 方法1：URL参数（推荐）
+### 3. 为什么 HTML 不能进预缓存（关键规则）
+
+入口 `index.html` 一旦被 SW 预缓存，SW 会长期返回旧 HTML，而旧 HTML 引用的是构建时按 hash 命名的旧 JS。新构建会把旧 hash 文件删掉，于是旧 HTML 去加载一个已不存在的 JS，页面能开但所有接口调用失败（`signal is aborted without reason`）。
+
+因此：
+
+- ✅ HTML 走 `NetworkFirst`，每次导航先拿线上最新入口；
+- 🚫 不要把 `html` 加回 `globPatterns`，也不要给 `index.html` 加 `additionalManifestEntries`。
+
+### 4. 构建版本与旧包自愈
+
+- 每次构建生成唯一 `buildId`（`vite.config.js` 里的 `buildId`），通过 `define` 注入到前端，并写入产物 `dist/version.json`。
+- `version.json` 不进入 SW 预缓存，前端用 `cache: 'no-store'` 读取，始终是线上最新。
+- `main.js` 启动时比对自身 `BUILD_ID` 与 `/version.json`：
+  - 一致：正常；
+  - 不一致（说明当前是旧 HTML/旧 JS）：注销全部 Service Worker、清空 Cache Storage，然后重载一次；
+  - 用 `sessionStorage` 按目标 `buildId` 去重，最多只重载一次，不会造成刷新循环。
+- 页面加载时还会主动触发一次 `registration.update()`，加快 SW 更新收敛（浏览器默认最长 24 小时才检查一次）。
+
+## 二、紧急缓存清理
+
+当遇到顽固缓存（页面仍是旧版、接口报错）时，按下列任一方式处理。
+
+### 方式 1：URL 参数（推荐）
+
 ```
 https://xaiverdeng.site/?clear-cache=true
 ```
 
-#### 方法2：浏览器控制台
+`cache-buster.js` 会常驻加载，检测到该参数后自动执行完整重置：清 localStorage（保留 `userSettings`/`theme`/`volume`）、清 sessionStorage、删除所有 Cache、注销所有 SW，最后强制刷新。
+
+同理 `?force-refresh=true` 也会触发同样的完整重置。
+
+### 方式 2：浏览器控制台
+
+`cache-buster.js` 已在所有页面加载，控制台可直接调用：
+
 ```javascript
-// 手动执行完整缓存重置
-performFullCacheReset();
-
-// 检查当前版本
-console.log('当前版本:', window.APP_VERSION);
-
-// 手动检查更新
-checkForUpdates();
+performFullCacheReset();        // 完整缓存重置并刷新
+console.log(window.APP_VERSION); // 当前构建版本
+checkForUpdates();               // 手动检查更新
 ```
 
-#### 方法3：开发者工具
-1. F12 → Application → Storage
-2. 清除所有 Storage 和 Cache
-3. F12 → Network → Disable cache + 强制刷新
+### 方式 3：开发者工具
 
-## 🎛️ 配置说明
+1. F12 → Application → Storage → Clear site data；
+2. F12 → Network → 勾选 Disable cache，强制刷新。
 
-### vite.config.js 关键配置
-```javascript
-VitePWA({
-  registerType: "prompt",           // 用户确认更新
-  workbox: {
-    skipWaiting: false,            // 等待用户确认
-    clientsClaim: false,           // 不自动接管
-    cleanupOutdatedCaches: true,   // 清理过期缓存
-    additionalManifestEntries: [   // 强制版本更新
-      { url: '/', revision: Date.now().toString() }
-    ]
-  }
-})
-```
+## 三、用户更新流程
 
-### main.js PWA 注册
-```javascript
-import { registerSW } from "virtual:pwa-register";
+- **首次访问**：安装 SW，预缓存静态资源（不含 HTML）。
+- **后续访问**：导航走 `NetworkFirst`，先取线上 HTML；静态资源命中缓存并后台更新。
+- **发布新版本后**：新 SW 安装即接管；旧包页面在自愈逻辑或 `registration.update()` 下会被清理并刷新到新版。
 
-const updateSW = registerSW({
-  onNeedRefresh() {
-    // 显示更新对话框
-    showUpdateDialog();
-  },
-  onOfflineReady() {
-    // 离线可用提示
-  }
-});
-```
+## 四、排障
 
-## 📱 用户体验流程
+**现象：发布新版本后首页接口全部 abort，控制台脚本 hash 与线上不一致**
 
-### 首次访问
-1. PWA 安装 Service Worker
-2. 缓存关键资源
-3. 显示"应用已可离线使用"
+- 说明命中了旧 HTML 预缓存。确认 `vite.config.js` 的 `globPatterns` 不含 `html`。
+- 让受影响浏览器访问 `?clear-cache=true`，或等待新 `sw.js` 被浏览器更新检查拉到。
 
-### 后续访问
-1. 从缓存快速加载
-2. 后台检查更新
-3. 发现更新时提示用户
+**现象：更新后仍显示旧版本**
 
-### 更新体验
-1. 弹出友好的更新对话框
-2. 用户可选择"立即更新"或"稍后更新"
-3. 更新后显示完成提示并自动刷新
-
-## 🔧 技术特性
-
-### 缓存优化
-- **多层缓存策略**：根据资源类型使用不同策略
-- **自动过期**：防止缓存无限增长
-- **路径排除**：API、博客路径不被 PWA 缓存
-
-### 版本控制
-- **时间戳 revision**：确保每次构建都能触发更新
-- **版本号追踪**：便于问题排查
-- **定期检查**：每30分钟自动检查更新
-
-### 错误处理
-- **网络超时**：API 请求 5 秒超时
-- **降级方案**：Element Plus 不可用时使用原生对话框
-- **错误恢复**：注册失败时的日志记录
-
-## 🚨 故障排除
-
-### 常见问题
-
-**问题1：更新后仍显示旧版本**
-```bash
-# 解决方案
+```text
 https://xaiverdeng.site/?clear-cache=true
 ```
 
-**问题2：PWA 更新对话框不显示**
-```javascript
-// 检查注册状态
-console.log('SW 注册状态:', navigator.serviceWorker.controller);
+**现象：离线功能异常**
 
-// 手动触发检查
-checkForUpdates();
-```
+1. 确认 `sw.js` 正常注册（Application → Service Workers）；
+2. 确认静态资源已进入 `static-cache` / `image-cache`；
+3. 检查 `dist/sw.js` 的预缓存清单是否正常。
 
-**问题3：离线功能异常**
-1. 检查 Service Worker 是否正常安装
-2. 确认关键资源已缓存
-3. 查看缓存存储是否完整
+## 五、相关文件
 
-### 监控和调试
-
-**查看缓存状态**
-```javascript
-// 列出所有缓存
-caches.keys().then(console.log);
-
-// 查看特定缓存内容
-caches.open('static-cache').then(cache =>
-  cache.keys().then(console.log)
-);
-```
-
-**版本信息**
-```javascript
-// 当前版本
-console.log(window.APP_VERSION);
-
-// Service Worker 版本
-navigator.serviceWorker.getRegistration().then(reg =>
-  console.log('SW版本:', reg.active?.scriptURL)
-);
-```
-
-## 📈 性能指标
-
-### 缓存命中率
-- **静态资源**: 95%+ (首次加载后)
-- **API 数据**: 根据策略，短期缓存
-- **图片资源**: 99%+ (长期缓存)
-
-### 加载时间
-- **首次访问**: 常规网络加载时间
-- **重复访问**: 显著减少，主要从缓存加载
-- **离线访问**: 完全从缓存加载
-
-### 更新效率
-- **检测时间**: 通常 < 2 秒
-- **下载时间**: 仅下载变更的文件
-- **应用时间**: 用户确认后即时生效
-
----
-
-## 🎉 总结
-
-此PWA更新机制实现了：
-
-✅ **用户友好**：明确的更新提示，用户可控制
-✅ **性能优化**：智能缓存策略，加载速度显著提升
-✅ **可靠性强**：多重降级方案，确保功能稳定
-✅ **易于维护**：清晰的配置和调试工具
-✅ **紧急处理**：完整的缓存清理机制
-
-现在您的网站拥有了现代化的PWA更新体验！🚀
+| 用途 | 路径 |
+|---|---|
+| PWA 配置 | `apps/homepage/vite.config.js` |
+| SW 注册与自愈 | `apps/homepage/src/main.js` |
+| 缓存清理脚本 | `apps/homepage/public/cache-buster.js` |
+| 入口 HTML | `apps/homepage/index.html` |
+| 构建版本清单 | 构建产物 `dist/version.json` |

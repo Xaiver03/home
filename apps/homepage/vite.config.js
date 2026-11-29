@@ -2,6 +2,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import { resolve } from 'path';
+import { writeFileSync } from 'node:fs';
 import { VitePWA } from 'vite-plugin-pwa'; // PWA已重新启用，但排除API路径
 import vue from '@vitejs/plugin-vue';
 import AutoImport from 'unplugin-auto-import/vite';
@@ -16,8 +17,27 @@ export default ({ mode }) => {
       ? `http://localhost:${process.env.VITE_BLOG_API_PORT}`
       : 'https://xaiverdeng.site');
 
+  // 每次构建生成唯一版本号，注入前端并写入 dist/version.json。
+  // 页面据此判断自己是不是旧包；是旧包就主动清 SW/缓存后重载，避免卡在旧 HTML/旧 JS 上。
+  const buildId = process.env.VITE_BUILD_ID || String(Date.now());
+
   return defineConfig({
+    define: {
+      __BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
+      // 产出构建版本清单供前端自愈比对（不进入 SW 预缓存，始终走网络）。
+      {
+        name: 'emit-version-json',
+        apply: 'build',
+        writeBundle(options) {
+          const outDir = options.dir || resolve(__dirname, 'dist');
+          writeFileSync(
+            resolve(outDir, 'version.json'),
+            JSON.stringify({ buildId, builtAt: new Date().toISOString() }),
+          );
+        },
+      },
       vue(),
       AutoImport({
         imports: ['vue'],

@@ -70,18 +70,9 @@
     <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
     <!-- <link rel="stylesheet" href="https://cdn.imsyy.top/gh/imsyy/file/font/HarmonyOS_Sans/regular.min.css" /> -->
 
-    <!-- 缓存破坏工具 - 在紧急情况下使用 -->
-    <script>
-      // 检查是否需要强制清理缓存
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('clear-cache') === 'true') {
-        // 立即加载缓存清理脚本
-        const script = document.createElement('script');
-        script.src = '/cache-buster.js?v=' + Date.now();
-        script.async = true;
-        document.head.appendChild(script);
-      }
-    </script>
+    <!-- 缓存破坏工具：常驻暴露 performFullCacheReset()，
+         并在 ?clear-cache=true 或 ?force-refresh=true 时自动执行一次完整重置 -->
+    <script src="/cache-buster.js" defer></script>
 
     <!-- IE Out -->
     <script>

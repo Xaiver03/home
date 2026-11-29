@@ -1,3 +1,4 @@
+/* global __BUILD_ID__ */
 import { createApp } from "vue";
 import "@/style/style.scss";
 import App from "@/App.vue";
@@ -6,6 +7,9 @@ import { createPinia } from "pinia";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 // swiper
 import "swiper/css";
+
+// 当前页面所属的构建版本（构建时由 vite define 注入）。
+const BUILD_ID = typeof __BUILD_ID__ !== "undefined" ? __BUILD_ID__ : "dev";
 
 const app = createApp(App);
 const pinia = createPinia();
@@ -120,9 +124,52 @@ navigator.serviceWorker?.addEventListener('controllerchange', () => {
   }
 });
 
-// 版本检查 - 将版本号暴露到全局
-window.APP_VERSION = "4.1.6-pwa-fix";
+// 版本号暴露到全局（构建版本，用于排查与自愈比对）
+window.APP_VERSION = BUILD_ID;
 console.log(`🚀 应用版本: ${window.APP_VERSION}`);
+
+// 旧包自愈：页面自己的构建版本与线上 version.json 不一致，说明当前是旧 HTML/旧 JS，
+// 主动注销 Service Worker、清空缓存后重载一次，避免永远卡在旧缓存。
+// 用 sessionStorage 按目标版本去重，保证最多只重载一次，不会造成刷新循环。
+async function selfHealIfStale() {
+  try {
+    const res = await fetch(`/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return;
+    const { buildId } = await res.json();
+    if (!buildId || buildId === BUILD_ID) return;
+
+    const guardKey = `sw-selfheal:${buildId}`;
+    try {
+      if (sessionStorage.getItem(guardKey)) return;
+      sessionStorage.setItem(guardKey, '1');
+    } catch (e) {
+      // sessionStorage 不可用时继续，靠下面的 unregister 保证只会走一次
+    }
+
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    window.location.reload();
+  } catch (e) {
+    // 网络异常或读取失败时不做任何处理，避免误伤正常访问
+  }
+}
+selfHealIfStale();
+
+// 每次进入主动检查一次 SW 更新（浏览器默认最长 24 小时才查一次，这里加快收敛）
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .getRegistration()
+    .then((reg) => reg && reg.update())
+    .catch(() => {});
+}
 
 // 定期检查版本更新（每30分钟）
 setInterval(() => {

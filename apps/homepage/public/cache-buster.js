@@ -131,10 +131,13 @@
   // 暴露到全局，供手动调用
   window.performFullCacheReset = performFullCacheReset;
 
-  // 检查是否需要自动执行
+  // 检查是否需要自动执行：clear-cache 与 force-refresh 都触发完整重置
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('force-refresh') === 'true') {
-    console.log('🎯 检测到强制刷新参数，自动执行缓存重置...');
+  if (
+    urlParams.get('clear-cache') === 'true' ||
+    urlParams.get('force-refresh') === 'true'
+  ) {
+    console.log('🎯 检测到强制清理参数，自动执行缓存重置...');
     performFullCacheReset();
   }
 
