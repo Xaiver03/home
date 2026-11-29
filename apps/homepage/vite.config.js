@@ -51,11 +51,29 @@ export default ({ mode }) => {
             /^\/uploads/, // 上传文件
           ],
 
-          // 缓存静态资源，但完全排除API
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,woff2}'],
+          // 缓存静态资源，但完全排除API。
+          // 不含 html：入口 HTML 一旦被预缓存，SW 会一直返回旧 HTML，
+          // 而旧 HTML 引用的是已删除的旧 hash JS，导致整站接口调用全部失败。
+          globPatterns: ['**/*.{js,css,ico,png,jpg,jpeg,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 5000000,
+          // 入口与页面导航一律先走网络，拿不到再退回缓存。
+          navigationPreload: true,
 
           runtimeCaching: [
+            // 页面导航（HTML 入口）先走网络：只要线上发了新版，
+            // 访客下一次进入就拿到新的 hash JS，不会卡在旧缓存里。
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'page-cache',
+                networkTimeoutSeconds: 5,
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+              },
+            },
             // 只缓存 homepage 自己的静态资源，排除 /mgmt/ /blog/ /api/ 等路径
             {
               urlPattern: /^(?!.*\/(mgmt|blog|api|music|static)\/).*(.*?)\.(js|css)$/,
