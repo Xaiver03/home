@@ -135,6 +135,16 @@
     urlParams.get('force-refresh') === 'true'
   ) {
     console.log('🎯 检测到强制清理参数，自动执行缓存重置...');
+    // 先把触发参数从地址栏拿掉，保证重置期间的任何重载都不会再次命中，避免多次重置。
+    try {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('clear-cache');
+      clean.searchParams.delete('force-refresh');
+      clean.searchParams.delete('_cb');
+      window.history.replaceState(null, '', clean.toString());
+    } catch (e) {
+      // 忽略：即使 replaceState 失败，forceReload 也会回到干净 URL
+    }
     performFullCacheReset();
   }
 

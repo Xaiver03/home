@@ -56,10 +56,14 @@
 ```
 https://xaiverdeng.site/?clear-cache=true
 ```
+或
+```
+https://xaiverdeng.site/?force-refresh=true
+```
 
-`cache-buster.js` 会常驻加载，检测到该参数后自动执行完整重置：清 localStorage（保留 `userSettings`/`theme`/`volume`）、清 sessionStorage、删除所有 Cache、注销所有 SW，最后强制刷新。
+`cache-buster.js` 会常驻加载，检测到参数后先把参数从地址栏移除（避免多次重置），再执行完整重置：清 localStorage（保留 `userSettings`/`theme`/`volume`）、清 sessionStorage、删除所有 Cache、注销所有 SW，最后回到干净 URL 强制刷新。
 
-同理 `?force-refresh=true` 也会触发同样的完整重置。
+> 若浏览器里仍是本次修复之前的旧版 `cache-buster.js`：旧版只识别 `force-refresh`，此时用 `?force-refresh=true` 一定能触发；`?clear-cache=true` 需等新 SW 生效后才可用。
 
 ### 方式 2：浏览器控制台
 
