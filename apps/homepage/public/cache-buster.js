@@ -94,15 +94,12 @@
 
     // 延迟执行确保所有清理完成
     setTimeout(() => {
-      // 尝试使用location.reload(true)强制从服务器重新加载
-      if (window.location.reload) {
-        window.location.reload(true); // 强制从服务器重新加载
-      } else {
-        // 兜底方案：添加时间戳参数
-        const url = new URL(window.location);
-        url.searchParams.set('_cb', timestamp);
-        window.location.href = url.toString();
-      }
+      // 回到不含触发参数的干净 URL，避免刷新后又命中 clear-cache 造成无限重载循环
+      const url = new URL(window.location.href);
+      url.searchParams.delete('clear-cache');
+      url.searchParams.delete('force-refresh');
+      url.searchParams.delete('_cb');
+      window.location.replace(url.toString());
     }, 1000);
   }
 
