@@ -1,6 +1,6 @@
 # 交接：首页白屏 / 接口全部 abort（Service Worker 旧缓存）
 
-> 状态：**未完成**。代码已改一半，未构建、未提交、未部署。
+> 状态：**已完成（2026-11-29）**。已构建、提交、推送、部署并验证；结果见文末「9. 完成记录」。
 > 交接日期：2026-11-29
 > 适用项目：`home`（xaiverdeng.site，分支 `dev`）
 
@@ -166,3 +166,36 @@
 - ❌ 不要直接信 `docs/guides/PWA_UPDATE_GUIDE.md` 的现有描述，它和代码不一致。
 - ❌ 不要回退 `vue: 3.5.26` 与 `pnpm.overrides`，那会让 blog-frontend 构建再次 ELOOP。
 - ❌ 不要部署到 `foundu`（`101.43.252.2`），只用 `wunoos`（`45.207.214.159`）。
+
+---
+
+## 9. 完成记录（2026-11-29）
+
+### 已提交
+- `ad7a127` fix(pwa): 入口 HTML 不再预缓存，导航改走 NetworkFirst（原交接前已提交未推）
+- `02d17d4` fix(pwa): 旧包自愈与缓存清理兜底，指南同步实际策略
+- `005ed84` fix(pwa): 缓存清理后回到干净 URL，避免 clear-cache 无限重载
+- `e53f15f` fix(pwa): 清理前先移除触发参数，单次重置不重复刷新；指南补旧版说明
+- 均已推送 `origin/dev` 并部署到 wunoos。
+
+### 实现内容
+1. `main.js` 注入构建版本 `BUILD_ID`，与线上 `/version.json` 比对；不一致即注销全部 SW、清空 Cache、重载一次（`sessionStorage` 按目标版本去重，防刷新循环）。
+2. 每次进入主动 `registration.update()`，加快 SW 更新收敛。
+3. `vite.config.js` 每次构建生成唯一 `buildId`，`define` 注入并产出 `dist/version.json`（不进预缓存）。
+4. `index.html` 常驻加载 `cache-buster.js`，控制台可直接用 `performFullCacheReset()`；`?clear-cache=true` 与 `?force-refresh=true` 都触发完整重置，且重置前先移除参数、刷新到干净 URL，只执行一次。
+5. 重写 `docs/guides/PWA_UPDATE_GUIDE.md`，与 `autoUpdate`、「HTML 不预缓存 + 导航 NetworkFirst」的真实策略一致。
+
+### 验证结果（公网，均已加 `--noproxy '*'`）
+- `https://xaiverdeng.site/` → 200，约 0.27–0.59s。
+- `https://xaiverdeng.site/sw.js` → 200，预缓存清单无 `.html`；含 `page-cache` 与 `NetworkFirst`；响应头 `cache-control: no-cache, must-revalidate`。
+- `https://xaiverdeng.site/version.json` → 返回当前构建 `buildId`，与页面 `window.APP_VERSION` 一致。
+- 真实浏览器访问首页：正文、文章列表、分类全部正常渲染，控制台无接口报错、无 4xx/5xx。
+- 浏览器访问 `/?clear-cache=true`：执行一次完整重置后回到干净 URL（无参数），SW 重新注册并接管，页面版本等于线上版本。
+
+### 一个被证伪的旧结论
+交接文档第 2.1 节写「旧 JS `index-f944cbaf.js` 公网访问仍返回 200」。实测其返回内容是 `text/html`（5312 字节的 `index.html`），是 Caddy 对不存在静态文件的 SPA 回退，并非旧 JS 文件仍在。服务器 `dist/assets` 里确实只有当前版本一个 JS。
+
+### 清理
+- 服务器 `/opt/home/apps/ask-page` 不存在，无需删除。
+- 服务器 `git status` 无已跟踪改动；仅剩运行产物（`.deploy-site-id`、`apps/ask-api` 的 `package-lock.json/README`、`apps/blog-api/public/` 的 admin 静态副本），均为运行所需，保留。
+
