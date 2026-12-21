@@ -47,7 +47,16 @@ export function profileSummary(info = {}) {
   };
 }
 
+const teachingQualification = {
+  id: 'chinese-teacher-qualification',
+  title: '语文教师资格证',
+  category: '职业资格',
+  visibility: 'public',
+  order: 15,
+};
+
 export const PUBLIC_HONORS = Object.freeze([
+  teachingQualification,
   {
     id: 'accounting-junior-qualification',
     image: '/images/honors/accounting-junior-qualification.webp',
@@ -284,6 +293,7 @@ const highlights = [
   'social-enterprise-first',
   'career-planning-beijing-silver',
   'mathematical-modeling-first',
+  teachingQualification.id,
   'accounting-junior-qualification',
 ];
 
@@ -296,7 +306,15 @@ export const mergePublicHonors = (configuredHonors) => {
   if (!Array.isArray(configuredHonors)) return getPublicHonors();
   const fallbackById = new Map(getPublicHonors().map((honor) => [honor.id, honor]));
 
-  return configuredHonors
+  // 只补齐旧版完整名单。空名单、定制名单和显式隐藏均由后台决定。
+  const legacy = PUBLIC_HONORS.filter((item) => item !== teachingQualification);
+  const ids = new Set(configuredHonors.map((item) => item.id));
+  const isLegacy = configuredHonors.length === legacy.length &&
+    legacy.every((item) => ids.has(item.id)) &&
+    configuredHonors.every((item) => item.visibility === 'public');
+  const entries = isLegacy ? [...configuredHonors, teachingQualification] : configuredHonors;
+
+  return entries
     .filter((honor) => honor?.visibility !== 'private')
     .map((honor) => normalizeHonor({ ...(fallbackById.get(honor.id) || {}), ...honor }))
     .sort((left, right) => (left.order || 0) - (right.order || 0));

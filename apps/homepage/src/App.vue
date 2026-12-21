@@ -230,18 +230,19 @@
           <h2 id="honors-title">经历与荣誉</h2>
           <span>03　/　档案</span>
         </div>
-        <button
+        <component
+          :is="hasHonorDetails(honor) ? 'button' : 'div'"
           v-for="honor in shownHonors"
           :key="honor.id"
-          type="button"
+          :type="hasHonorDetails(honor) ? 'button' : undefined"
           class="archive-row"
           @pointermove="handleTiltMove"
-          @click="openHonor(honor, $event.currentTarget)"
-          aria-haspopup="dialog"
+          @click="hasHonorDetails(honor) && openHonor(honor, $event.currentTarget)"
+          :aria-haspopup="hasHonorDetails(honor) ? 'dialog' : undefined"
         >
-          <span>{{ honor.date?.slice(0, 4) }}</span
+          <span>{{ honor.date?.slice(0, 4) || '—' }}</span
           ><strong>{{ honor.title }}</strong> <span>{{ honor.category }}</span
-          ><span aria-hidden="true">↗</span>
+          ><span v-if="hasHonorDetails(honor)" aria-hidden="true">↗</span>
           <img
             v-if="hasHonorImage(honor)"
             class="floating"
@@ -250,7 +251,7 @@
             loading="lazy"
             @error="markHonorImageFailed(honor.id)"
           />
-        </button>
+        </component>
         <button
           v-if="archive.length > 5"
           class="more"
@@ -529,6 +530,8 @@ const openPreview = async (link) => {
 };
 const lit = ref(true);
 const expanded = ref(false);
+const hasHonorDetails = (honor) =>
+  Boolean(honor.image || honor.summary || honor.issuer || honor.level || honor.date);
 const archive = computed(() => orderArchive(publicHonors.value));
 const shownHonors = computed(() => (expanded.value ? archive.value : archive.value.slice(0, 5)));
 const toggleArchive = () => {
@@ -1306,7 +1309,7 @@ h2 {
   transition: color 0.2s;
 }
 .article-entry:hover,
-.archive-row:hover,
+button.archive-row:hover,
 .more:hover,
 .archive-link:hover {
   color: #31785e;
@@ -1442,7 +1445,10 @@ h2 {
   font-size: clamp(1rem, 1.7vw, 1.4rem);
   font-weight: 500;
 }
-.archive-row span:last-of-type {
+div.archive-row {
+  cursor: default;
+}
+.archive-row span[aria-hidden] {
   font-size: 1.4rem;
 }
 .site-footer {

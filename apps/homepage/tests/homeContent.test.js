@@ -126,6 +126,19 @@ describe('home content helpers', () => {
     expect(orderArchive([])).toEqual([]);
   });
 
+  it('旧档案补入语文教师资格证，尊重后台隐藏、空名单和自定义名单', () => {
+    const id = 'chinese-teacher-qualification';
+    const previous = getPublicHonors().filter((entry) => entry.id !== id);
+    const upgraded = mergePublicHonors(previous);
+    expect(orderArchive(upgraded).slice(0, 5)).toContainEqual(
+      expect.objectContaining({ id, title: '语文教师资格证', image: '' }),
+    );
+    expect(mergePublicHonors(upgraded)).toEqual(upgraded);
+    expect(mergePublicHonors([...previous, { id, visibility: 'private' }])).toEqual(previous);
+    expect(mergePublicHonors([])).toEqual([]);
+    expect(mergePublicHonors(previous.slice(1))).toEqual(previous.slice(1));
+  });
+
   it('六个项目均有本地预览，未知站点不套用其他项目的图片', () => {
     const { projects } = organizeLinks(defaultSiteLinks.map(normalizeSiteLink));
     expect(projects).toHaveLength(6);
