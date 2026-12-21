@@ -6,11 +6,12 @@
 <template>
     <div id="classics-layout" >
         <CommonNaviHeader></CommonNaviHeader>
+        <RepeatFlexedTool />
         <div id="content">
             <slot></slot>
         </div>
+        <a class="reading-top" href="#classics-layout">返回顶部 ↑</a>
         <CommonBottomContent></CommonBottomContent>
-        <RepeatFlexedTool></RepeatFlexedTool>
     </div>
 </template>
 
@@ -23,9 +24,25 @@
         min-height: calc(100dvh - 11rem);
     }
 
+    .reading-top {
+        display: none;
+    }
+
+    @media (max-width: 1280px) {
+        .reading-top {
+            display: block;
+            width: fit-content;
+            margin: 0 auto;
+            padding: 1.2rem;
+            color: $secondary-text-color;
+        }
+    }
+
     @media (max-width: 640px) {
-        #content {
-            padding-bottom: calc(7.6rem + env(safe-area-inset-bottom));
+        padding-bottom: calc(7.6rem + env(safe-area-inset-bottom));
+
+        :deep(#bottom > div) {
+            width: 92%;
         }
     }
 

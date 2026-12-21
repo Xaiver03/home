@@ -78,8 +78,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div id="flexed-tool" class="fixed bottom-24 right-16">
-    <a-space size="middle" class="flex flex-col">
+  <div id="flexed-tool" role="group" aria-label="阅读工具">
+    <div class="tool-list">
       <button
         v-if="catalogToolShow"
         class="tool-item"
@@ -87,22 +87,22 @@ onUnmounted(() => {
         type="button"
         @click="mdCatalogShow = true"
       >
-        <MenuOutlined />
+        <MenuOutlined /><span class="tool-label">目录</span>
       </button>
       <button class="tool-item" title="随便看看" type="button" @click="randomArticle">
-        <ReadOutlined />
+        <ReadOutlined /><span class="tool-label">随便看看</span>
       </button>
       <button class="tool-item" title="开往友链" type="button" @click="randomFriend">
-        <LinkOutlined />
+        <LinkOutlined /><span class="tool-label">友链</span>
       </button>
-      <button ref="toTopRef" class="tool-item" title="回到顶部" type="button" @click="toTop">
+      <button ref="toTopRef" class="tool-item to-top" title="回到顶部" type="button" @click="toTop">
         <VerticalAlignTopOutlined />
       </button>
-    </a-space>
+    </div>
     <a-drawer
       v-model:open="mdCatalogShow"
       class="article-catalog-bar"
-      title="🔖目录"
+      title="目录"
       placement="left"
     >
       <ClientOnly>
@@ -119,6 +119,18 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 #flexed-tool {
+  position: fixed;
+
+  .tool-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .tool-label {
+    display: none;
+  }
+
   bottom: calc(6rem + env(safe-area-inset-bottom));
   right: calc(1.6rem + env(safe-area-inset-right));
 
@@ -144,13 +156,34 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1280px) {
   #flexed-tool {
-    right: calc(1rem + env(safe-area-inset-right));
+    position: static;
+
+    .tool-list {
+      flex-direction: row;
+      justify-content: center;
+      gap: clamp(0.4rem, 2vw, 2rem);
+      margin-top: 1.2rem;
+    }
 
     .tool-item {
-      height: 4.4rem;
-      width: 4.4rem;
+      width: auto;
+      height: auto;
+      min-height: 40px;
+      padding: 0 1rem;
+      gap: 0.6rem;
+      border-radius: 2rem;
+      font-size: 1.6rem;
+    }
+
+    .tool-label {
+      display: inline;
+      font-size: max(12px, 1.3rem);
+    }
+
+    .to-top {
+      display: none;
     }
   }
 }
