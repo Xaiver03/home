@@ -27,7 +27,7 @@ function paper(bg, ink, heading, caption, details) {
   });
 }
 
-export function createDesk(host, choose, motion, onLoss) {
+export function createDesk(host, choose, motion, onLoss, onHover) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -47,7 +47,8 @@ export function createDesk(host, choose, motion, onLoss) {
   const laptop = group(0.94, -0.91, -0.1);
   const letter = group(-3, -0.72, 0.27);
   const lamp = group(-2.48, -1.88, 0);
-  const objects = [book, ticket, laptop, letter, lamp];
+  const items = { book, ticket, laptop, letter, lamp };
+  const objects = Object.values(items);
   function mesh(parent, geometry, color, x, y, z) {
     const material = color.isTexture
       ? new T.MeshStandardMaterial({ map: color })
@@ -111,7 +112,7 @@ export function createDesk(host, choose, motion, onLoss) {
     face(leaf, 1.39, 1.79, page, side * 0.71, 0.262, 0);
   }
   box(book, 0.09, 0.02, 1.35, 0xc6371d, 0, 0.27, 0.51);
-  const stub = paper('#ffdbac', '#80361d', '上海  →  广州', '2024    SUMMER', (c) => {
+  const stub = paper('#ffdbac', '#80361d', '大学四年', '2022 - 2026', (c) => {
     for (let i = 0; i < 93; i++) c.fillRect(66 + i * 5, 337, (i % 3) + 1, 95);
     c.fillRect(608, 305, 95, 95);
   });
@@ -164,7 +165,7 @@ export function createDesk(host, choose, motion, onLoss) {
     lid,
     3,
     1.81,
-    paper('#102730', '#9debd3', '> AI _', '07 / 2025', (c) => {
+    paper('#102730', '#9debd3', '> AI _', 'FDE / TRAINING', (c) => {
       for (let i = 0; i < 4; i++) c.fillRect(65, 315 + i * 30, 450 - i * 71, 8);
     }),
     0,
@@ -216,52 +217,13 @@ export function createDesk(host, choose, motion, onLoss) {
   glow.scale.set(4, 2.7, 1);
   lamp.add(glow);
 
-  // Scroll in either direction to move the same points between screen and paper.
-  const letters = texture((c) => {
-    c.fillStyle = 'white';
-    c.font = 'bold 173px Georgia,serif';
-    c.fillText('Litopia', 32, 300);
-  });
-  const pixels = letters.image.getContext('2d').getImageData(0, 0, 768, 512).data;
-  letters.dispose();
-  const targets = [];
-  for (let row = 0; row < 512; row += 6) {
-    for (let col = 0; col < 768; col += 6) {
-      if (pixels[(row * 768 + col) * 4 + 3] > 128) targets.push([col / 768, row / 512]);
-    }
-  }
-  const positions = new T.BufferAttribute(new Float32Array(targets.length * 3), 3);
-  const dust = new T.Points(
-    new T.BufferGeometry().setAttribute('position', positions),
-    new T.PointsMaterial({ color: 0xffdf83, size: 0.025, transparent: true, depthWrite: false }),
-  );
-  dust.frustumCulled = false;
-  scene.add(dust);
-  function writeInLight(t) {
-    dust.visible = t > 0.48 && t < 0.94 && !motion.matches;
-    if (!dust.visible) return;
-    dust.material.opacity = Math.min(1, (t - 0.48) * 18, (0.94 - t) * 12);
-    targets.forEach(([u, v], i) => {
-      const k = T.MathUtils.smoothstep(t, 0.48 + u * 0.09, 0.67 + u * 0.09);
-      const arc = Math.sin(Math.PI * k);
-      positions.setXYZ(
-        i,
-        0.05 + u * 2.6 - 3.06 * k + arc * 0.32 * Math.sin(i),
-        2.35 - v * 1.85 + 0.93 * arc + arc * 0.36 * Math.cos(i),
-        -1.82 + k * (2.48 + v * 0.35),
-      );
-    });
-    positions.needsUpdate = true;
-  }
   const mug = group(3.1, -0.68, 0);
   cylinder(mug, 0.42, 0.35, 0.83, cream, 0, 0.45, 0);
   cylinder(mug, 0.38, 0.38, 0.018, 0x341c14, 0, 0.87, 0);
   mesh(mug, new T.TorusGeometry(0.25, 0.07, 12, 32), cream, 0.44, 0.5, 0);
   // Render only while the camera, light or selected object is moving.
-  let active = 0,
+  let active = -1,
     hover = -1,
-    progress = 0,
-    phase = 0,
     frame = 0,
     x = 0,
     y = 0,
@@ -270,22 +232,22 @@ export function createDesk(host, choose, motion, onLoss) {
   function draw() {
     frame = 0;
     const ease = motion.matches ? 1 : 0.14;
-    phase += (progress - phase) * ease;
+
     dx += (x - dx) * ease;
     dy += (y - dy) * ease;
-    let pending = Math.abs(progress - phase) + Math.abs(dx - x) + Math.abs(dy - y);
+    let pending = Math.abs(dx - x) + Math.abs(dy - y);
     objects.forEach((g, i) => {
       const target = i === hover ? 0.52 : i === active ? 0.29 : 0;
       g.position.y += (target - g.position.y) * ease;
       pending += Math.abs(target - g.position.y);
       g.rotation.x = i === hover ? -0.065 : 0;
     });
-    camera.position.set(4.6 - 8 * phase + dx, 10 + dy, 10);
+    camera.position.set(3.5 + dx, 10 + dy, 10);
     camera.lookAt(0, 0.52, 0);
     light.position.x = 0.78 + dx * 0.65;
     light.position.z = 0.55 + dy * 0.65;
-    glow.material.opacity = active === 4 ? 0.94 : 0.53;
-    writeInLight(phase);
+    glow.material.opacity = objects[hover] === lamp || objects[active] === lamp ? 0.94 : 0.53;
+
     renderer.render(scene, camera);
     if (pending > 0.002) request();
   }
@@ -321,32 +283,32 @@ export function createDesk(host, choose, motion, onLoss) {
     return { point, i: objects.indexOf(hit) };
   }
   canvas.onpointermove = (e) => {
-    if (e.pointerType === 'touch' || motion.matches) return;
+    if (e.pointerType === 'touch') return;
     const { point, i } = pick(e);
-    x = point.x;
-    y = point.y;
-    hover = i;
+    x = motion.matches ? 0 : point.x;
+    y = motion.matches ? 0 : point.y;
+    onHover(Object.keys(items)[i]);
+    hover = motion.matches ? -1 : i;
     canvas.style.cursor = i < 0 ? 'default' : 'pointer';
     request();
   };
   canvas.onpointerleave = () => {
     x = y = 0;
     hover = -1;
+    onHover(null);
     request();
   };
   canvas.onclick = (e) => {
     const { i } = pick(e);
-    if (i >= 0) choose(i);
+    if (i >= 0) choose(Object.keys(items)[i]);
   };
   canvas.addEventListener('webglcontextlost', onLoss);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
   return {
-    focus(i, t) {
-      if (active === i && progress === t) return;
-      active = i;
-      progress = t;
+    focus(key) {
+      active = motion.matches ? -1 : objects.indexOf(items[key]);
       request();
     },
     dispose() {

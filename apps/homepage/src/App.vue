@@ -46,17 +46,17 @@
 
         <div class="hero-content">
           <div class="profile-card">
-            <img
-              v-if="profileAvatar"
-              class="profile-avatar hero-animate"
-              :src="profileAvatar"
-              alt="头像"
-              style="--delay: 0ms"
-            />
             <div class="profile-identity">
-              <p class="eyebrow hero-animate" style="--delay: 100ms">{{ homeText.helloText }}</p>
+              <img
+                v-if="profileAvatar"
+                class="profile-avatar hero-animate"
+                :src="profileAvatar"
+                alt="头像"
+                style="--delay: 0ms"
+              />
+              <p class="eyebrow hero-animate" style="--delay: 100ms">{{ profileName === '邓湘雷' ? '灯下灯' : profileName }}</p>
               <h1 id="hero-title" class="hero-animate" style="--delay: 200ms">
-                {{ profileName || '灯下灯' }}
+                邓湘雷
               </h1>
               <p v-if="profileTagline" class="profile-tagline hero-animate" style="--delay: 300ms">
                 {{ profileProfession
@@ -104,41 +104,28 @@
                   href="#articles"
                   @pointermove="handleMagneticMove"
                   @pointerleave="resetInteractiveEffect"
-                  >阅读文章列表 <span aria-hidden="true">↓</span></a
+                  >读文章 <span aria-hidden="true">↓</span></a
                 >
                 <a
                   class="secondary-action legacy-glass-action"
-                  href="#story"
+                  href="/blog/about"
                   @pointermove="handleMagneticMove"
                   @pointerleave="resetInteractiveEffect"
-                  >灯下故事 <span aria-hidden="true">→</span></a
+                  >关于我 <span aria-hidden="true">→</span></a
                 >
                 <a
                   class="secondary-action legacy-glass-action"
                   href="/ask"
                   @pointermove="handleMagneticMove"
                   @pointerleave="resetInteractiveEffect"
-                  >问我的 AI 分身 <span aria-hidden="true">→</span></a
+                  >问我 <span aria-hidden="true">→</span></a
                 >
               </div>
             </div>
+            <ProfileDesk />
           </div>
         </div>
-
-        <aside class="hero-status hero-animate" aria-label="站点状态" style="--delay: 800ms">
-          <span>BLOG ARCHIVE</span>
-          <strong>{{ articleCountLabel }}</strong>
-          <p>
-            {{
-              latestArticle
-                ? `最近更新：${formatArticleDate(latestArticle.updatedTime)}`
-                : '正在读取文章列表'
-            }}
-          </p>
-        </aside>
       </section>
-
-      <StoryDesk />
 
       <section id="routes" class="routes-section" aria-labelledby="routes-title">
         <div class="section-heading">
@@ -254,7 +241,7 @@
       <section id="articles" class="writing-section" aria-labelledby="articles-title">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">BLOG</p>
+            <p class="eyebrow">{{ articleCountLabel }}<span v-if="latestArticle"> · 最近更新 {{ formatArticleDate(latestArticle.updatedTime) }}</span></p>
             <h2 id="articles-title">文章列表</h2>
           </div>
           <a class="archive-link" href="/blog/log/article"
@@ -462,12 +449,13 @@ import {
 import { getHeaderScrollState, getMagneticOffset, getPointerEffect } from '@/lib/interaction';
 import {
   DEFAULT_PROFILE,
+  profileSummary,
   getPublicHonors,
   mergePublicHonors,
   splitHonorsIntoRows,
 } from '@/lib/profileContent';
 import defaultSiteLinks from '@/assets/siteLinks.json';
-import StoryDesk from '@/components/StoryDesk.vue';
+import ProfileDesk from '@/components/ProfileDesk.vue';
 import Background from '@/components/Background.vue';
 
 const publicHonors = ref(getPublicHonors());
@@ -592,9 +580,10 @@ const parseProfileData = (config) => {
       const info = typeof basicInfo === 'string' ? JSON.parse(basicInfo) : basicInfo;
       profileName.value = info.name || DEFAULT_PROFILE.name;
       profileTagline.value = info.tagline || DEFAULT_PROFILE.tagline;
-      profileProfession.value = info.profession || DEFAULT_PROFILE.profession;
+      const summary = profileSummary(info);
+      profileProfession.value = summary.profession;
       profilePersonality.value = info.personality || DEFAULT_PROFILE.personality;
-      profileIntro.value = info.introduction || DEFAULT_PROFILE.introduction;
+      profileIntro.value = summary.introduction;
     }
   } catch (e) {
     console.warn('解析 about-basic-info 失败:', e);
@@ -961,14 +950,14 @@ onBeforeUnmount(() => {
 
 .profile-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: clamp(1rem, 3vw, 3rem);
   align-items: center;
   justify-items: start;
 }
 
 .profile-avatar {
-  width: clamp(10rem, 16vw, 16rem);
+  width: clamp(4.5rem, 7vw, 6rem);
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 50%;
@@ -1080,9 +1069,9 @@ onBeforeUnmount(() => {
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.25rem;
+  gap: .7rem;
   align-items: center;
-  margin-top: 1.6rem;
+  margin-top: .9rem;
 }
 
 .primary-action,
@@ -1138,36 +1127,6 @@ onBeforeUnmount(() => {
   &:hover,
   &:focus-visible {
     background: rgb(12 40 33 / 68%);
-  }
-}
-
-.hero-status {
-  position: absolute;
-  right: max(4%, calc((100% - 78rem) / 2));
-  bottom: 2.2rem;
-  display: grid;
-  gap: 0.35rem;
-  min-width: 13.5rem;
-  padding: 1rem;
-  color: #f7f9f0;
-  background: rgb(11 36 30 / 50%);
-  border: 1px solid rgb(255 255 255 / 20%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
-  backdrop-filter: blur(1rem) saturate(120%);
-
-  span {
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-
-  strong {
-    font-size: 1rem;
-  }
-
-  p {
-    margin: 0;
-    font-size: 0.74rem;
-    opacity: 0.78;
   }
 }
 
@@ -2044,8 +2003,8 @@ onBeforeUnmount(() => {
   }
 
   .hero-content {
-    padding-top: 7.8rem;
-    padding-bottom: 7.4rem;
+    padding-top: 5.8rem;
+    padding-bottom: 6rem;
   }
 
   .profile-card {
@@ -2063,12 +2022,15 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  .hero-status {
-    right: 4%;
-    bottom: 1.3rem;
-    left: 4%;
-  }
-
+  .profile-avatar { justify-self: center; width: 3.75rem; }
+  .profile-identity { gap: .45rem; }
+  .profile-tagline { font-size: .93rem; }
+  .profile-intro { font-size: .94rem; line-height: 1.65; }
+  .profile-links { margin-top: .15rem; }
+  .profile-card { gap: .5rem; }
+  .hero-actions { margin-top: .4rem; }
+  .hero-actions a { padding: .7rem; font-size: .88rem; }
+  .hero-actions { gap: .45rem; }
   .writing-section,
   .routes-section,
   .honors-section {

@@ -3,6 +3,7 @@
 import defaultSiteLinks from '@/assets/siteLinks.json';
 import {
   DEFAULT_PROFILE,
+  profileSummary,
   getPublicHonors,
   mergePublicHonors,
   normalizeHonor,
@@ -18,6 +19,17 @@ import {
 } from '@/lib/homeContent.js';
 
 describe('home content helpers', () => {
+  it('旧版介绍更新时不覆盖分别自定义的职业或简介', () => {
+    expect(profileSummary({ profession: '作者', introduction: '我正在构建 finlaw.cloud 财务法务一体化智能体，也持续经营个人网站、团队官网、文学网站与一站式文创定制服务。' })).toEqual({
+      profession: '作者',
+      introduction: DEFAULT_PROFILE.introduction,
+    });
+    expect(profileSummary({ profession: 'AI 全栈多终端开发 / FDE 工程师 / 创意文化产业创业者', introduction: '新介绍' })).toEqual({
+      profession: DEFAULT_PROFILE.profession,
+      introduction: '新介绍',
+    });
+  });
+
   it('provides the complete public profile and honors set', () => {
     const honors = getPublicHonors();
 

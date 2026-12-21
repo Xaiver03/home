@@ -8,8 +8,8 @@ export {}
 declare module '@vue/runtime-core' {
   export interface GlobalComponents {
     Background: typeof import('./src/components/Background.vue')['default']
+    ProfileDesk: typeof import('./src/components/ProfileDesk.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    StoryDesk: typeof import('./src/components/StoryDesk.vue')['default']
   }
 }

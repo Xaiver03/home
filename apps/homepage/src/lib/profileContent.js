@@ -28,13 +28,24 @@ export const normalizeHonor = (honor = {}) => {
 export const DEFAULT_PROFILE = Object.freeze({
   name: 'Xaiver',
   tagline: '让精神创造触手可及。',
-  profession: 'AI 全栈多终端开发 / FDE 工程师 / 创意文化产业创业者',
+  profession: '创业者 · 开发者 · FDE 工程师',
   personality: 'ENFJ',
   welcomeText: '欢迎来到灯下灯',
   introduction:
-    '我正在构建 finlaw.cloud 财务法务一体化智能体，也持续经营个人网站、团队官网、文学网站与一站式文创定制服务。',
+    '北林工商管理毕业。和晓黎团队一起，到企业现场做 AI 应用和培训。也在做创业 OS（finlaw.cloud）和文学社区 Litopia。',
   personalityDesc: '以现实主义的方式，把理想变成产品、项目与社会价值。',
 });
+
+// 仅兼容旧版预置文案，管理端自定义的字段分别保留。
+export function profileSummary(info = {}) {
+  const { profession, introduction } = info;
+  return {
+    profession: !profession || profession === 'AI 全栈多终端开发 / FDE 工程师 / 创意文化产业创业者'
+      ? DEFAULT_PROFILE.profession : profession,
+    introduction: !introduction || introduction === '我正在构建 finlaw.cloud 财务法务一体化智能体，也持续经营个人网站、团队官网、文学网站与一站式文创定制服务。'
+      ? DEFAULT_PROFILE.introduction : introduction,
+  };
+}
 
 export const PUBLIC_HONORS = Object.freeze([
   {
