@@ -1,0 +1,244 @@
+{
+ "generated_at": "2026-12-21 17:28:21",
+ "root": ".",
+ "schema": 3,
+ "command": "python3 \"$CTX_KIT/bin/ctx\" map --root . --out docs/agents",
+ "tree_hash": "53afa9a6ce1bf4a3ff2b8e99815031073ed047698d07c5c1b2291178bd1f7280",
+ "file_count": 268,
+ "total_bytes": 1239561,
+ "lang_counts": {
+  "TS": 12,
+  "Shell": 9,
+  "JS": 185,
+  "Vue": 61,
+  "Python": 1
+ },
+ "dirs": [
+  {
+   "dir": "apps",
+   "files": 200,
+   "bytes": 1033775,
+   "can_edit": "查项目约定"
+  },
+  {
+   "dir": "services",
+   "files": 38,
+   "bytes": 65195,
+   "can_edit": "查项目约定"
+  },
+  {
+   "dir": "packages",
+   "files": 11,
+   "bytes": 37728,
+   "can_edit": "查项目约定"
+  },
+  {
+   "dir": "scripts",
+   "files": 11,
+   "bytes": 69056,
+   "can_edit": "查项目约定"
+  },
+  {
+   "dir": "(root)",
+   "files": 5,
+   "bytes": 26104,
+   "can_edit": "查项目约定"
+  },
+  {
+   "dir": "tests",
+   "files": 3,
+   "bytes": 7703,
+   "can_edit": "查项目约定"
+  }
+ ],
+ "entry_points": [
+  "apps/ask-api/server.js",
+  "apps/blog-admin/src/main.js",
+  "apps/blog-admin/src/router/index.js",
+  "apps/blog-admin/src/store/index.js",
+  "apps/blog-admin/src/utils/index.js",
+  "apps/blog-api/app.js",
+  "apps/blog-api/models/index.js",
+  "apps/blog-api/routes/admin.js",
+  "apps/blog-api/routes/article.js",
+  "apps/blog-api/routes/auth.js",
+  "apps/blog-api/routes/comment.js",
+  "apps/blog-api/routes/configuration.js",
+  "apps/blog-api/routes/friendLink.js",
+  "apps/blog-api/routes/index.js",
+  "apps/blog-api/routes/music.js",
+  "apps/blog-api/routes/question.js",
+  "apps/blog-api/routes/storage.js",
+  "apps/blog-api/routes/user.js",
+  "apps/blog-api/routes/weather.js",
+  "apps/blog-api/utils/index.js",
+  "apps/homepage/src/api/index.js",
+  "apps/homepage/src/main.js",
+  "apps/homepage/src/store/index.js",
+  "packages/design-tokens/src/index.js",
+  "packages/shared-config/index.js"
+ ],
+ "hubs": [
+  {
+   "file": "apps/blog-api/utils/index.js",
+   "imported_by": 22
+  },
+  {
+   "file": "apps/blog-api/models/index.js",
+   "imported_by": 15
+  },
+  {
+   "file": "apps/blog-api/middlewares/auth.js",
+   "imported_by": 11
+  },
+  {
+   "file": "apps/blog-api/services/storageService.js",
+   "imported_by": 11
+  },
+  {
+   "file": "apps/blog-api/services/redisService.js",
+   "imported_by": 10
+  },
+  {
+   "file": "apps/blog-api/services/centralOidcService.js",
+   "imported_by": 7
+  },
+  {
+   "file": "apps/blog-api/services/tokenService.js",
+   "imported_by": 7
+  },
+  {
+   "file": "apps/blog-api/middlewares/rateLimit.js",
+   "imported_by": 6
+  },
+  {
+   "file": "apps/blog-api/services/mailService.js",
+   "imported_by": 5
+  },
+  {
+   "file": "services/music-api/src/config.js",
+   "imported_by": 5
+  },
+  {
+   "file": "services/music-api/src/providers/netease/util.js",
+   "imported_by": 5
+  },
+  {
+   "file": "apps/blog-api/services/articleService.js",
+   "imported_by": 4
+  },
+  {
+   "file": "apps/blog-api/services/commentService.js",
+   "imported_by": 4
+  },
+  {
+   "file": "apps/blog-api/services/localSessionService.js",
+   "imported_by": 4
+  },
+  {
+   "file": "services/ws-gateway/src/config.js",
+   "imported_by": 4
+  }
+ ],
+ "key_file_symbols": {
+  "apps/blog-api/utils/index.js": [
+   "getRandom"
+  ],
+  "apps/blog-api/models/index.js": [],
+  "apps/blog-api/middlewares/auth.js": [
+   "isPublicPath",
+   "deny",
+   "testOnlyAuth",
+   "checkToken",
+   "checkPermissions",
+   "JwtErrorCatch"
+  ],
+  "apps/blog-api/services/storageService.js": [
+   "objectName",
+   "publicPath",
+   "putObject",
+   "getObject",
+   "statObject",
+   "deleteObject",
+   "listObjects"
+  ],
+  "apps/blog-api/services/redisService.js": [],
+  "apps/blog-api/services/centralOidcService.js": [
+   "getModels",
+   "getRedisService",
+   "runtime",
+   "base64url",
+   "random",
+   "hash",
+   "sameHash",
+   "findByMail",
+   "claimRateLimit",
+   "secretKey",
+   "seal",
+   "unseal",
+   "requestJson",
+   "discovery",
+   "normalizedReturnTo"
+  ],
+  "apps/blog-api/services/tokenService.js": [],
+  "apps/blog-api/middlewares/rateLimit.js": [],
+  "apps/blog-api/services/mailService.js": [
+   "getMailSender"
+  ],
+  "services/music-api/src/config.js": [
+   "loadSavedCookie"
+  ],
+  "services/music-api/src/providers/netease/util.js": [
+   "chooseUserAgent",
+   "cnip",
+   "request",
+   "map_song_list"
+  ],
+  "apps/blog-api/services/articleService.js": [],
+  "apps/blog-api/services/commentService.js": [],
+  "apps/blog-api/services/localSessionService.js": [
+   "getModels",
+   "getRedisService",
+   "hash",
+   "random",
+   "idleSeconds",
+   "absoluteSeconds",
+   "validMail",
+   "findByMail",
+   "loginRateLimit",
+   "loginWithPassword",
+   "localSessionFromRequest",
+   "revokeLocalSession"
+  ],
+  "services/ws-gateway/src/config.js": [],
+  "apps/ask-api/server.js": [
+   "dayKey",
+   "clientIp",
+   "bumpMinute",
+   "bumpDay",
+   "budgetOk",
+   "looksLikeInjection",
+   "looksPrivate",
+   "looksSensitiveBusiness",
+   "simplify",
+   "searchOnce",
+   "retrieve",
+   "judgeRelevant",
+   "buildContext",
+   "askModel",
+   "condense"
+  ],
+  "apps/blog-admin/src/main.js": [],
+  "apps/blog-admin/src/router/index.js": [],
+  "apps/blog-admin/src/store/index.js": [],
+  "apps/blog-admin/src/utils/index.js": [],
+  "apps/blog-api/app.js": [],
+  "apps/blog-api/routes/admin.js": [],
+  "apps/blog-api/routes/article.js": [],
+  "apps/blog-api/routes/auth.js": [
+   "safeError",
+   "redirectWith"
+  ],
+  "apps/blog-api/routes/comment.js": []
+ }
+}

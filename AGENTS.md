@@ -92,5 +92,5 @@ blog-api 所有接口统一返回：
 - 部署脚本 `deploy.sh` 使用 `git reset --hard origin/dev`，会丢弃服务器本地未提交修改，部署前确保无重要未提交文件。
 
 <!-- ctx:agents-map:begin -->
-> 🗺️ 仓库地图（自动生成，动手前先读）：[`docs/agents/repo-map.md`](docs/agents/repo-map.md)。「枢纽文件」= 被依赖最多、改动风险最大，动它前先看调用方。
+查模块入口和引用时看[仓库地图](docs/agents/repo-map.md)，按当前源码复核。
 <!-- ctx:agents-map:end -->
