@@ -149,28 +149,6 @@ watch(
     immediate: true,
   },
 );
-const headerTopicRef = ref(null);
-const headerIntroductionRef = ref(null);
-const showIntroductionOrNot = (showOrNot) => {
-  // 控制文章标题和简介的显示/隐藏
-  if (showOrNot) {
-    headerTopicRef.value.style.opacity = '0';
-    headerTopicRef.value.style.height = '0';
-    headerTopicRef.value.classList.remove('flex-auto');
-    headerTopicRef.value.classList.add('flex-none');
-    headerIntroductionRef.value.style.opacity = '1';
-    headerIntroductionRef.value.classList.remove('flex-none');
-    headerIntroductionRef.value.classList.add('flex-auto');
-  } else {
-    headerTopicRef.value.style.opacity = '1';
-    headerTopicRef.value.classList.remove('flex-none');
-    headerTopicRef.value.classList.add('flex-auto');
-    headerIntroductionRef.value.style.opacity = '0';
-    headerIntroductionRef.value.classList.remove('flex-auto');
-    headerIntroductionRef.value.classList.add('flex-none');
-  }
-};
-
 // #region 版权模块
 const statementData = ref([
   {
@@ -443,23 +421,16 @@ onMounted(() => {
 <template>
   <div id="log-page" class="content-box blog-page-shell">
     <!-- 顶部文章卡片 -->
-    <article
-      id="log-header"
-      class="blog-glass-panel"
-      @mouseenter="showIntroductionOrNot(true)"
-      @mouseleave="showIntroductionOrNot(false)"
-    >
+    <article id="log-header" class="blog-glass-panel" :class="{ 'has-cover': coverImageVisible }">
       <div class="header">
         <div class="article-kicker">
           <span>{{ articleData?.typeTheme || 'Writing' }}</span>
           <span>{{ utils.formatDate(articleData?.createTime) }}</span>
         </div>
-        <h1 ref="headerTopicRef" class="topic">
-          {{ articleData?.topic }}
-        </h1>
-        <h2 ref="headerIntroductionRef" class="introduction">
-          {{ articleData?.introduction }}
-        </h2>
+        <h1 class="topic">{{ articleData?.topic }}</h1>
+        <p v-if="articleData?.introduction && articleData.introduction !== articleData.topic" class="introduction">
+          {{ articleData.introduction }}
+        </p>
         <div class="article-stats">
           <span>喜欢 {{ articleData?.like }}</span>
           <span>阅读 {{ articleData?.popularity }}</span>
@@ -757,7 +728,11 @@ onMounted(() => {
   // 文章头部
   #log-header {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(26rem, 0.8fr);
+    grid-template-columns: minmax(0, 1fr);
+
+    &.has-cover {
+      grid-template-columns: minmax(0, 1.2fr) minmax(26rem, 0.8fr);
+    }
     gap: 3rem;
     min-height: 34rem;
     padding: clamp(2.4rem, 5vw, 5rem);
@@ -784,28 +759,21 @@ onMounted(() => {
       .topic,
       .introduction {
         margin: 0;
-        transition:
-          opacity 0.28s ease,
-          height 0.28s ease;
-        overflow: hidden;
-        text-wrap: balance;
+        overflow-wrap: anywhere;
       }
 
       .topic {
-        opacity: 1;
-        height: auto;
-        font-size: clamp(3.6rem, 7vw, 7.8rem);
-        line-height: 1.12;
+        font-size: clamp(2.8rem, 4.5vw, 5.2rem);
+        line-height: 1.25;
+        text-wrap: balance;
         font-family: $font-serif;
         font-weight: 600;
         letter-spacing: 0;
       }
 
       .introduction {
-        opacity: 0;
-        height: 0;
         color: $secondary-text-color;
-        font-size: clamp(2.2rem, 4vw, 4rem);
+        font-size: clamp(1.5rem, 1.6vw, 2rem);
         line-height: 1.55;
         font-weight: 500;
       }
@@ -1064,8 +1032,8 @@ onMounted(() => {
 
 @media (max-width: 900px) {
   #log-page {
-    #log-header {
-      grid-template-columns: 1fr;
+    #log-header.has-cover {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     #statement-bar ul {
