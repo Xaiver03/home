@@ -72,41 +72,49 @@ const getIconComponent = (value) => {
   return CodeOutlined;
 };
 
-// #region 词云
-const cloud = ref(null);
-const cloudInit = () => {
-  // 生成词云
-  setTimeout(() => {
-    try {
-      TagCanvas.Start('cloud', 'cloud-tags', {
-        textColour: '#777777',
-        outlineColour: '#777777',
-        dragControl: false, // 设置禁用鼠标拖动，跟着鼠标转动
-        pinchZoom: true, // 设置为true通过捏合触摸屏设备来启用放大和缩小云
-        reverse: true, // 设置为true以反转相对于鼠标位置的移动方向
-        textHeight: 20, // 字体大小，单位px
-        shape: 'Sphere', //目前支持的是Sphere hcylinder vcylinder 分别是圆形，立着的卷发棒，躺着的卷发棒
-        depth: 0.8, // 控制透视图(0.0-1.0)
-        decel: 1, // 鼠标离开画布时的减速率，设置0，鼠标离开就停止，设置1，鼠标离开还一直转
-        padding: 5, // 文本框的padding
-        wheelZoom: true, // 使用鼠标滚轮或滚动手势可以放大和缩小云
-        fadeIn: 3, // 标签淡入的时间
-        freezeActive: false, // 设置为true以在突出显示标记时暂停移动，这个必须是在dragControl:false才有效
-        outlineMethod: 'outline', // 鼠标指到的元素变化类型，outline:显示边框线(有深度)，classic:显示边框线，block:改变背景颜色为边框线颜色，colour:改变颜色，颜色属性为outlineColour:'#fff'，size:改变文本大小，大小属性为outlineIncrease:20，none:不突出显示
-        outlineOffset: '5', // 轮廓与文本的距离，单位px
-        outlineRadius: '10', // 轮廓框上的圆角半径，单位px
-        outlineThickness: '3', // 轮廓的粗细，单位px
-        txtOpt: true, // 文本优化,将文本标签转换为图像以获得更好的性能
-        maxSpeed: 0.05, // 最大旋转速度，设置小一点，转的慢一点
-        initial: [0.1, -0.2], // 初始旋转，水平和垂直为数组，这个是鼠标未进行操控时的旋转
-        hideTags: true, // 隐藏基础标签
-      });
-    } catch (e) {
-      cloud.value.style.display = 'none';
-    }
-  }, 1000);
+const keywords = ref([]);
+const animated = ref(false);
+let cloudMedia;
+
+const stopCloud = () => {
+  if (animated.value) window.TagCanvas?.Delete('cloud');
+  animated.value = false;
 };
-// #endregion
+
+const refreshCloud = () => {
+  stopCloud();
+  if (!cloudMedia?.matches || !keywords.value.length || !window.TagCanvas) return;
+  try {
+    window.TagCanvas.Start('cloud', 'cloud-tags', {
+      textColour: 'tag',
+      textHeight: 26,
+      wheelZoom: false,
+      pinchZoom: false,
+      initial: [0.1, -0.2],
+      maxSpeed: 0.03,
+      hideTags: false,
+    });
+    animated.value = true;
+  } catch {
+    // 画布不可用时仍保留可读的关键词列表。
+    animated.value = false;
+  }
+};
+
+watch(
+  () => store.$state.config['about-me-cloud-tags']?.content,
+  (value) => {
+    if (!import.meta.client) return;
+    const content = safeParse(value, value);
+    const html = typeof content === 'string' ? content : content?.content;
+    const template = document.createElement('template');
+    template.innerHTML = typeof html === 'string' ? html : '';
+    const labels = Array.from(template.content.querySelectorAll('a'), (a) => a.textContent.trim());
+    keywords.value = [...new Set(labels.filter(Boolean))];
+    nextTick(refreshCloud);
+  },
+  { immediate: true },
+);
 
 let thoughtsIndex = ref(0);
 let thoughtsInterval = null;
@@ -130,7 +138,10 @@ const goTo = (url, event) => {
 };
 
 onMounted(() => {
-  cloudInit();
+  cloudMedia = window.matchMedia('(min-width: 769px) and (prefers-reduced-motion: no-preference)');
+  cloudMedia.addEventListener('change', refreshCloud);
+  window.addEventListener('load', refreshCloud, { once: true });
+  refreshCloud();
   thoughtsInterval = setInterval(() => {
     thoughtsIndex.value = getRandomIndex(
       store.$state.config['final-thoughts']?.content,
@@ -140,6 +151,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  cloudMedia?.removeEventListener('change', refreshCloud);
+  window.removeEventListener('load', refreshCloud);
+  stopCloud();
+  cloudMedia = null;
   clearInterval(thoughtsInterval);
 });
 </script>
@@ -322,19 +337,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 词云cloud -->
-    <a-card class="card relative my-8 blog-glass-panel" data-pointer-surface="panel" v-motion-slide-visible-top>
+    <a-card v-if="keywords.length" class="card my-8 blog-glass-panel" data-pointer-surface="panel">
       <span class="card-title">{{ pageTexts.keywordTitle || '关键词' }}</span>
       <div id="word-cloud">
-        <div class="flex justify-center items-center">
-          <canvas width="600" height="350" id="cloud" ref="cloud"></canvas>
+        <canvas v-show="animated" width="600" height="320" id="cloud" aria-hidden="true"></canvas>
+        <div id="cloud-tags" :class="{ 'sr-only': animated }">
+          <a v-for="word in keywords" :key="word">{{ word }}</a>
         </div>
-        <div
-          id="cloud-tags"
-          class="hidden"
-          v-html="store.$state.config['about-me-cloud-tags']?.content"
-        ></div>
-        <div class="small-tips text-end">{{ keywordDescription }}</div>
+        <div v-if="keywordDescription" class="small-tips text-end">{{ keywordDescription }}</div>
       </div>
     </a-card>
 
@@ -384,8 +394,26 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 
   #cloud {
+    display: block;
+    margin: auto;
     max-width: 100%;
     height: auto;
+  }
+
+  #cloud-tags:not(.sr-only) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin: 1.6rem 0;
+  }
+
+  #cloud-tags a {
+    padding: 0.55rem 1rem;
+    border-radius: 0.6rem;
+    background: $surface-hover;
+    color: $main-text-color;
+    font-size: max(14px, 1.5rem);
+    cursor: text;
   }
 
   max-width: min(112rem, calc(100vw - 3.2rem));
