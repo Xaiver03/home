@@ -108,10 +108,10 @@
                 >
                 <a
                   class="secondary-action legacy-glass-action"
-                  href="/blog/about"
+                  href="#story"
                   @pointermove="handleMagneticMove"
                   @pointerleave="resetInteractiveEffect"
-                  >认识作者 <span aria-hidden="true">→</span></a
+                  >灯下故事 <span aria-hidden="true">→</span></a
                 >
                 <a
                   class="secondary-action legacy-glass-action"
@@ -137,6 +137,8 @@
           </p>
         </aside>
       </section>
+
+      <StoryDesk />
 
       <section id="routes" class="routes-section" aria-labelledby="routes-title">
         <div class="section-heading">
@@ -465,6 +467,7 @@ import {
   splitHonorsIntoRows,
 } from '@/lib/profileContent';
 import defaultSiteLinks from '@/assets/siteLinks.json';
+import StoryDesk from '@/components/StoryDesk.vue';
 import Background from '@/components/Background.vue';
 
 const publicHonors = ref(getPublicHonors());

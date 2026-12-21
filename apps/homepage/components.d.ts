@@ -10,5 +10,6 @@ declare module '@vue/runtime-core' {
     Background: typeof import('./src/components/Background.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    StoryDesk: typeof import('./src/components/StoryDesk.vue')['default']
   }
 }
