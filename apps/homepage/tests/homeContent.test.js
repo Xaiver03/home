@@ -1,5 +1,6 @@
 /* global describe, expect, it */
 
+import { existsSync } from 'node:fs';
 import defaultSiteLinks from '@/assets/siteLinks.json';
 import {
   DEFAULT_PROFILE,
@@ -15,6 +16,7 @@ import {
   getHomeText,
   normalizeArticles,
   organizeLinks,
+  resolveSiteLinks,
   normalizeQuote,
   normalizeSiteLink,
 } from '@/lib/homeContent.js';
@@ -124,6 +126,32 @@ describe('home content helpers', () => {
     expect(orderArchive([])).toEqual([]);
   });
 
+  it('六个项目均有本地预览，未知站点不套用其他项目的图片', () => {
+    const { projects } = organizeLinks(defaultSiteLinks.map(normalizeSiteLink));
+    expect(projects).toHaveLength(6);
+    for (const { preview } of projects) {
+      expect(existsSync('public/images/projects/' + preview.image)).toBe(true);
+    }
+    const extra = normalizeSiteLink({ link: 'https://new.example.org' });
+    expect(organizeLinks([extra]).projects[0].preview).toBeUndefined();
+  });
+
+  it('兼容旧版配置，保留空名单、自定义内容及已配置的产品地址', () => {
+    const defaults = defaultSiteLinks.map(normalizeSiteLink);
+    const old = defaults.filter((link) => !link.href.includes('waytofuture.cn'));
+    const upgraded = resolveSiteLinks(old, defaults);
+    expect(
+      organizeLinks(upgraded)
+        .projects.slice(0, 2)
+        .map((p) => p.preview.image),
+    ).toEqual(['study.png', 'heyta.png']);
+    expect(resolveSiteLinks(upgraded, defaults)).toEqual(upgraded);
+    expect(resolveSiteLinks([], defaults)).toEqual([]);
+    const custom = [...old, normalizeSiteLink({ name: '课程', link: 'https://waytofuture.cn/my' })];
+    expect(resolveSiteLinks(custom, defaults)).toEqual(custom);
+    expect(resolveSiteLinks(old.slice(1), defaults)).toEqual(old.slice(1));
+  });
+
   it('项目与联系方式分开，保留新增站点和二维码，合并重复社交地址', () => {
     const { projects, contacts } = organizeLinks(
       [
@@ -133,10 +161,12 @@ describe('home content helpers', () => {
       [{ name: 'GitHub', url: 'https://github.com/Xaiver03' }],
     );
     expect(projects.map((item) => item.href)).toEqual([
-      'https://x-creative.team',
+      'https://waytofuture.cn/courses',
+      'https://heyta.waytofuture.cn',
       'https://finlaw.cloud',
       'https://litopia.space',
       'https://wunoai.com',
+      'https://x-creative.team',
       '/new',
     ]);
     expect(contacts.map((item) => item.name)).toEqual(['GitHub', '公众号']);

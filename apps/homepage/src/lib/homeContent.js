@@ -81,7 +81,64 @@ export const normalizeQuote = (data) => ({
   from: getText(data?.from, DEFAULT_HOME_TEXT.siteName),
 });
 
-const projectHosts = ['x-creative.team', 'finlaw.cloud', 'litopia.space', 'wunoai.com'];
+const showcase = {
+  'waytofuture.cn': {
+    title: 'AI Study · 晓黎学习',
+    description: '从 AI 基础到编程工具，跟着课程动手实践。',
+    image: 'study.png',
+    alt: '晓黎学习的课程目录与学习路径',
+  },
+  'heyta.waytofuture.cn': {
+    title: 'Heyta',
+    description: '收集待办、安排日程、记录习惯，也能用番茄钟保持专注。',
+    image: 'heyta.png',
+    alt: 'Heyta 官网演示中的任务收集箱和详情面板',
+  },
+  'finlaw.cloud': {
+    title: '创业 OS',
+    description: '把创业团队的财务、凭证和经营数据放在一起。',
+    image: 'startup.png',
+    alt: '创业 OS 官网的经营看板演示',
+  },
+  'litopia.space': {
+    title: 'Litopia · 理想国',
+    description: '写作、阅读，和同好一起经营文社。',
+    image: 'litopia.webp',
+    alt: '理想国文学网的首页与创作入口',
+  },
+  'wunoai.com': {
+    title: 'WunoOS',
+    description: '把团队资料整理成知识库，支持问答和任务执行。',
+    image: 'wuno.webp',
+    alt: 'WunoOS 知识问答演示',
+  },
+  'x-creative.team': {
+    title: '晓黎团队',
+    description: '和业务人员一起把 AI 用到工作现场，图中是微信接单演示。',
+    image: 'team.png',
+    alt: '晓黎团队的微信订单交接示例',
+  },
+};
+const projectHosts = Object.keys(showcase);
+
+// 仅升级仍与旧版整套默认链接一致的配置，保留用户主动增删过的名单。
+export function resolveSiteLinks(configured, defaults) {
+  if (!Array.isArray(configured)) return defaults;
+  const legacy = defaults.filter(
+    (item) =>
+      !['waytofuture.cn', 'heyta.waytofuture.cn'].includes(
+        item.external ? new URL(item.href).hostname : '',
+      ),
+  );
+  const hrefs = new Set(configured.map((item) => item.href.replace(/\/$/, '')));
+  if (
+    configured.length === legacy.length &&
+    legacy.every((item) => hrefs.has(item.href.replace(/\/$/, '')))
+  ) {
+    return [...defaults.filter((item) => !legacy.includes(item)), ...configured];
+  }
+  return configured;
+}
 
 export function organizeLinks(sites, social = []) {
   const profiles = Array.isArray(social)
@@ -113,9 +170,15 @@ export function organizeLinks(sites, social = []) {
     ) {
       contacts.push(link);
     } else {
-      projects.push({ ...link, host, rank: projectHosts.indexOf(host) });
+      const rank = projectHosts.indexOf(host);
+      projects.push({
+        ...link,
+        host,
+        preview: showcase[host],
+        rank: rank < 0 ? projectHosts.length : rank,
+      });
     }
   }
-  projects.sort((a, b) => (a.rank < 0 ? Infinity : a.rank) - (b.rank < 0 ? Infinity : b.rank));
+  projects.sort((a, b) => a.rank - b.rank);
   return { projects, contacts };
 }

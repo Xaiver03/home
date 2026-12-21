@@ -89,92 +89,66 @@
           <span>01　/　项目</span>
         </div>
         <div class="projects">
-          <div class="project-list">
-            <div
-              v-for="(link, i) in projects"
-              :key="link.href"
-              class="project"
-              :class="{ current: selectedProject === link }"
-              @pointerenter="previewIndex = i"
+          <article v-for="link in projects" :key="link.href" class="project">
+            <button
+              v-if="link.preview"
+              type="button"
+              class="project-shot"
+              :aria-label="'放大查看' + link.preview.title"
+              aria-haspopup="dialog"
+              @click="openPreview(link)"
             >
-              <button
-                type="button"
-                :aria-pressed="selectedProject === link"
-                @focus="previewIndex = i"
-                @click="previewIndex = i"
-              >
-                <img
-                  v-if="link.logo"
-                  :src="link.logo"
-                  alt=""
-                  @error="$event.target.hidden = true"
-                />
-                {{ link.name }}
-              </button>
-              <a
-                :href="link.href"
-                :aria-label="'访问' + link.name"
-                :target="link.external ? '_blank' : undefined"
-                rel="noreferrer"
-                >↗</a
-              >
-            </div>
-          </div>
-          <a
-            :key="selectedProject.href"
-            :href="selectedProject.href"
-            rel="noreferrer"
-            :target="selectedProject.external ? '_blank' : undefined"
-            :aria-label="'访问' + selectedProject.name"
-            class="project-print"
-            :class="'print-' + selectedProject.rank"
-            @pointermove="handleTiltMove"
-            @pointerleave="resetInteractiveEffect"
-          >
-            <div class="print-art" aria-hidden="true">
-              <template v-if="selectedProject.rank === 0">
-                <div class="orbit" v-for="i in 9" :key="i" :style="{ '--i': i }"></div>
-                <img
-                  class="symbol"
-                  :src="selectedProject.logo"
-                  alt=""
-                  v-if="selectedProject.logo"
-                />
-              </template>
-              <div v-else-if="selectedProject.rank === 1" class="system">
-                <div v-for="i in 3" :key="i">
-                  <img v-if="i === 3 && selectedProject.logo" :src="selectedProject.logo" alt="" />
-                </div>
-              </div>
-              <div v-else-if="selectedProject.rank === 2" class="volume">
-                理想国<small>Litopia</small>
-              </div>
+              <img
+                :src="'/images/projects/' + link.preview.image"
+                :alt="link.preview.alt"
+                loading="lazy"
+              />
               <svg
-                v-else-if="selectedProject.rank === 3"
-                viewBox="0 0 600 350"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
                 fill="none"
                 stroke="currentColor"
+                stroke-width="1.6"
               >
-                <path
-                  v-for="i in 42"
-                  :key="i"
-                  :d="
-                    'M-10 ' +
-                    (110 + i * 4) +
-                    ' C190 ' +
-                    (390 - i * 7) +
-                    ' 360 ' +
-                    (-170 + i * 12) +
-                    ' 620 ' +
-                    (160 + i * 2)
-                  "
-                />
+                <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
               </svg>
-              <strong v-else>{{ selectedProject.name }}</strong>
-            </div>
-            <span>{{ selectedProject.host || selectedProject.name }}　↗</span>
-          </a>
+            </button>
+            <a :href="link.href" :target="link.external ? '_blank' : undefined" rel="noreferrer">
+              {{ link.preview?.title || link.name }} <span aria-hidden="true">↗</span>
+            </a>
+            <p>{{ link.preview?.description || link.host }}</p>
+          </article>
         </div>
+        <dialog
+          ref="previewDialog"
+          class="preview-dialog"
+          aria-labelledby="preview-title"
+          @close="clearPreview"
+          @click.self="previewDialog.close()"
+        >
+          <div v-if="activeProject">
+            <header>
+              <a id="preview-title" :href="activeProject.href" target="_blank" rel="noreferrer"
+                >{{ activeProject.preview.title }} ↗</a
+              >
+              <button type="button" aria-label="关闭预览" @click="previewDialog.close()">
+                关闭
+              </button>
+            </header>
+            <div
+              :key="activeProject.href"
+              class="preview-scroll"
+              tabindex="0"
+              role="region"
+              aria-label="产品界面"
+            >
+              <img
+                :src="'/images/projects/' + activeProject.preview.image"
+                :alt="activeProject.preview.alt"
+              />
+            </div>
+          </div>
+        </dialog>
       </section>
 
       <section id="articles" class="folio" aria-labelledby="articles-title">
@@ -490,6 +464,7 @@ import {
   getHomeText,
   normalizeArticles,
   organizeLinks,
+  resolveSiteLinks,
   normalizeSiteLink,
 } from '@/lib/homeContent';
 import { getHeaderScrollState, getMagneticOffset, getPointerEffect } from '@/lib/interaction';
@@ -517,7 +492,8 @@ const isScrolled = ref(false);
 const isHeaderHidden = ref(false);
 const heroParallax = ref(0);
 const menuOpen = ref(false);
-const siteLinks = ref(defaultSiteLinks.map(normalizeSiteLink));
+const defaultLinks = defaultSiteLinks.map(normalizeSiteLink);
+const siteLinks = ref(defaultLinks);
 const qrDialogOpen = ref(false);
 const qrImage = ref('/uploads/wechat-qr.jpg');
 const honorDialogOpen = ref(false);
@@ -541,8 +517,16 @@ const visibleArticles = computed(() =>
 const groupedLinks = computed(() => organizeLinks(siteLinks.value, socialLinks.value));
 const projects = computed(() => groupedLinks.value.projects);
 const contacts = computed(() => groupedLinks.value.contacts);
-const previewIndex = ref(0);
-const selectedProject = computed(() => projects.value[previewIndex.value] || projects.value[0]);
+const previewDialog = ref(null);
+const activeProject = ref(null);
+const clearPreview = () => {
+  if (!previewDialog.value?.open) activeProject.value = null;
+};
+const openPreview = async (link) => {
+  activeProject.value = link;
+  await nextTick();
+  previewDialog.value?.showModal();
+};
 const lit = ref(true);
 const expanded = ref(false);
 const archive = computed(() => orderArchive(publicHonors.value));
@@ -658,7 +642,8 @@ const parseProfileData = (config) => {
     const links = config['siteLinks']?.content;
     if (links) {
       const parsedLinks = typeof links === 'string' ? JSON.parse(links) : links;
-      if (Array.isArray(parsedLinks)) siteLinks.value = parsedLinks.map(normalizeSiteLink);
+      if (Array.isArray(parsedLinks))
+        siteLinks.value = resolveSiteLinks(parsedLinks.map(normalizeSiteLink), defaultLinks);
     }
   } catch (e) {
     console.warn('解析 siteLinks 失败:', e);
@@ -1133,7 +1118,6 @@ onBeforeUnmount(() => {
 .section-heading,
 .colophon,
 .contact-wrap,
-.project,
 .article-meta {
   display: flex;
   align-items: center;
@@ -1156,30 +1140,14 @@ h2 {
   letter-spacing: 0.03em;
   margin: 0;
 }
-.projects,
 .article-grid {
   display: grid;
-  grid-template-columns: 4fr 6fr;
-  gap: 6%;
-  align-items: center;
 }
-.project,
 .archive-row,
 .article-entry:not(.featured) {
   border-bottom: 1px solid var(--line);
 }
-.project {
-  transition:
-    color 0.25s,
-    padding 0.25s;
-  color: #67716a;
-}
-.project.current {
-  color: var(--forest);
-  border-color: currentColor;
-  padding-left: 0.65rem;
-}
-.project button,
+.project-shot,
 .archive-row,
 .category-chip,
 .more,
@@ -1190,128 +1158,119 @@ h2 {
   color: inherit;
   padding: 0;
 }
-.project button {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  flex: 1;
-  padding: 1.65rem 0;
-  font-size: clamp(1.15rem, 2vw, 1.65rem);
-  font-weight: 550;
-  text-align: left;
+.projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3.5rem 2.5rem;
 }
-.project img {
-  width: 2rem;
-  height: 2rem;
+.project-shot {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.64;
+  overflow: hidden;
+  isolation: isolate;
+  background: #d8e7e2;
+}
+.project:nth-child(2) .project-shot {
+  background: #d7e2f5;
+}
+.project:nth-child(3) .project-shot {
+  background: #dedfe9;
+}
+.project:nth-child(4) .project-shot {
+  background: #cedfea;
+}
+.project:nth-child(5) .project-shot {
+  background: #e7dfd2;
+}
+.project:nth-child(6) .project-shot {
+  background: #f0dfba;
+}
+.project-shot img {
+  width: 89%;
+  max-height: 89%;
   object-fit: contain;
-  border-radius: 23%;
+  border-radius: 0.4rem;
+  box-shadow:
+    0 0.8rem 2rem #15223621,
+    0 0 0 1px #1729440d;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.project-shot:is(:hover, :focus-visible) img {
+  transform: scale(1.06);
+}
+.project-shot svg {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0.55rem;
+  background: #102b26e8;
+  color: white;
+  border-radius: 50%;
 }
 .project > a {
-  font-size: 1.5rem;
-  padding: 0.7rem;
+  display: inline-flex;
+  gap: 0.7rem;
+  align-items: center;
+  margin-top: 1.2rem;
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  font-weight: 600;
 }
-.project-print {
-  aspect-ratio: 1.6;
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: #133c33;
-  color: #ebefe0;
-  overflow: hidden;
-  animation: reveal 0.45s ease both;
-  isolation: isolate;
+.project > a span {
+  color: var(--forest);
+  font-size: 1.1rem;
 }
-.project-print > span {
-  position: absolute;
-  bottom: 6%;
-  left: 5%;
-  font: 0.86rem monospace;
+.project > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
 }
-.print-art {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  transform: perspective(800px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
-  transition: transform 0.3s ease-out;
+.project p {
+  margin: 0.45rem 0 0;
+  color: #4f5b56;
+  line-height: 1.65;
 }
-.orbit {
-  position: absolute;
-  width: 65%;
-  height: 52%;
-  border-radius: 100%;
-  border: 1px solid #d4ffba80;
-  transform: rotate(calc(var(--i) * 10deg - 53deg));
+.preview-dialog {
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  width: min(94vw, 78rem);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
 }
-.symbol {
-  width: 17%;
-  filter: brightness(0) invert(1);
+.preview-dialog::backdrop {
+  background: #071c1acf;
 }
-.print-0 {
-  background: radial-gradient(ellipse at 48% 52%, #557950, #12382f 68%);
+.preview-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.2rem;
+  font-weight: 600;
 }
-.print-1 {
-  background: linear-gradient(140deg, #c2d6e5, #658298);
+.preview-dialog button {
+  padding: 0.6rem 1rem;
+  background: #143a31;
   color: white;
+  border: 0;
+  cursor: pointer;
 }
-.system {
-  width: 42%;
-  aspect-ratio: 1;
-  transform: rotateX(58deg) rotateZ(-36deg);
-  transform-style: preserve-3d;
+.preview-scroll {
+  overflow: auto;
+  max-height: calc(92dvh - 5rem);
+  overscroll-behavior: contain;
 }
-.system div {
-  position: absolute;
-  inset: 0;
-  border: 2px solid #ffffffb5;
-  background: #ffffff54;
-  border-radius: 16%;
-  box-shadow: -18px 30px 38px #06285130;
-  display: grid;
-  place-items: center;
+.preview-dialog img {
+  width: 100%;
+  max-height: calc(92dvh - 5rem);
+  object-fit: contain;
 }
-.system div:first-child {
-  transform: translateZ(-52px);
-}
-.system div:last-child {
-  transform: translateZ(52px);
-  background: #fff9;
-}
-.system img {
-  width: 45%;
-  border-radius: 20%;
-}
-.print-2 {
-  background: linear-gradient(125deg, #5d3025, #ad6642 60%, #9c5b40);
-}
-.volume {
-  width: 32%;
-  aspect-ratio: 0.76;
-  background: linear-gradient(90deg, #cec1a2, #ede4ce 4%, #d7c8a8 6%, #f6efd9 8%, #ebdfc5);
-  color: #452e21;
-  transform: rotate(-13deg);
-  box-shadow:
-    2px 3px #baac93,
-    5px 6px #fff9e8,
-    18px 24px 30px #2d100d77;
-  padding: 10% 6%;
-  font:
-    600 clamp(1.2rem, 2.8vw, 2.8rem) 'Songti SC',
-    serif;
-  white-space: nowrap;
-}
-.volume small {
-  display: block;
-  font: italic 1rem Georgia;
-  margin-top: 0.6rem;
-}
-.print-3 {
-  background: linear-gradient(130deg, #142854, #1560b7);
-  color: #c5e7ff;
-}
-.print-3 svg {
-  width: 108%;
+:global(body:has(.preview-dialog[open])) {
+  overflow: hidden;
 }
 .category-filter,
 .contact-links {
@@ -1886,11 +1845,18 @@ h2 {
     grid-template-columns: 1fr;
     gap: 0;
   }
-  .project button {
-    padding: 1rem 0;
+  .projects {
+    gap: 2.25rem;
   }
-  .project-print {
-    margin-top: 1.5rem;
+  .preview-dialog img {
+    min-width: min(48rem, 180vw);
+    max-height: none;
+  }
+  .project p {
+    font-size: 0.94rem;
+  }
+  .project > a {
+    margin-top: 0.85rem;
   }
   .section-heading span {
     font-size: 0.74rem;
@@ -1921,9 +1887,6 @@ h2 {
   .category-filter {
     gap: 0.4rem 1rem;
     font-size: 0.9rem;
-  }
-  .volume {
-    font-size: clamp(1.1rem, 5vw, 2rem);
   }
   .honor-dialog-panel {
     grid-template-columns: 1fr;
@@ -2038,8 +2001,7 @@ h2 {
   .hero-shade::after,
   .hero-animate,
   .legacy-glass-action,
-  .project-print,
-  .print-art,
+  .project-shot img,
   .lamp svg {
     transform: none !important;
     animation: none !important;
