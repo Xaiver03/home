@@ -10,32 +10,41 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="h-[100vh] w-[100vw] gap-4 flex flex-col justify-center items-center">
-    <i class="!text-[20rem] iconfont icon-icon-test"></i>
-    <p class="text-8xl">没有找到这个页面<span id="loading">📡</span></p>
-    <nuxt-link to="/">
-      <a-button class="mt-16" type="primary" shape="round" size="large">返回博客首页</a-button>
-    </nuxt-link>
-  </div>
+  <main class="missing-page">
+    <span>404</span>
+    <h1>没有找到这个页面</h1>
+    <nuxt-link to="/">返回博客首页</nuxt-link>
+  </main>
 </template>
 
 <style lang="scss" scoped>
-#loading {
-  animation: gradientAnimation 1.5s linear infinite;
-}
+.missing-page {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.6rem;
+  padding: 2rem;
+  text-align: center;
+  color: $main-text-color;
+  background: $main-background-color;
 
-// loading渐变动画
-@keyframes gradientAnimation {
-  0% {
-    opacity: 0.3;
+  span {
+    letter-spacing: 0.2em;
+    color: $secondary-text-color;
   }
 
-  50% {
-    opacity: 1;
+  h1 {
+    margin: 0;
+    font: 600 clamp(2rem, 7vw, 5rem) / 1.35 $font-serif;
   }
 
-  100% {
-    opacity: 0.3;
+  a {
+    margin-top: 1rem;
+    padding: 1rem 2rem;
+    border-radius: 3rem;
+    color: $main-background-color;
+    background: $main-text-color;
   }
 }
 </style>
