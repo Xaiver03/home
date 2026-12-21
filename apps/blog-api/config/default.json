@@ -1,0 +1,15 @@
+{
+  "mail": {
+    "smtp_host": "",
+    "smtp_port": 465,
+    "smtp_secure": "",
+    "smtp_user": "",
+    "smtp_password": "",
+    "from_email": "",
+    "from_name": "邓湘雷の博客"
+  },
+  "author": {
+    "name": "邓湘雷",
+    "website": "https://xaiverdeng.site"
+  }
+}
