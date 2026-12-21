@@ -1,7 +1,7 @@
 <template>
   <a class="skip-link" href="#articles">跳到文章列表</a>
 
-  <div class="site-shell" :inert="honorDialogOpen || undefined">
+  <div class="site-shell" :inert="honorDialogOpen || qrDialogOpen || undefined">
     <header
       class="site-header"
       :class="{ 'is-scrolled': isScrolled, 'is-hidden': isHeaderHidden && !menuOpen }"
@@ -37,7 +37,7 @@
         id="top"
         class="hero"
         aria-labelledby="hero-title"
-        :style="{ '--parallax-y': `${heroParallax}px` }"
+        :style="{ '--parallax-y': `${heroParallax}px`, '--pullback': 1 + heroParallax / 650 }"
         @pointermove="handleHeroPointerMove"
         @pointerleave="resetHeroPointer"
       >
@@ -54,10 +54,10 @@
                 alt="头像"
                 style="--delay: 0ms"
               />
-              <p class="eyebrow hero-animate" style="--delay: 100ms">{{ profileName === '邓湘雷' ? '灯下灯' : profileName }}</p>
-              <h1 id="hero-title" class="hero-animate" style="--delay: 200ms">
-                邓湘雷
-              </h1>
+              <p class="eyebrow hero-animate" style="--delay: 100ms">
+                {{ profileName === '邓湘雷' ? '灯下灯' : profileName }}
+              </p>
+              <h1 id="hero-title" class="hero-animate" style="--delay: 200ms">邓湘雷</h1>
               <p v-if="profileTagline" class="profile-tagline hero-animate" style="--delay: 300ms">
                 {{ profileProfession
                 }}<span v-if="profilePersonality"> · {{ profilePersonality }}</span>
@@ -65,38 +65,6 @@
               <p v-if="profileIntro" class="profile-intro hero-animate" style="--delay: 400ms">
                 {{ profileIntro }}
               </p>
-
-              <div
-                v-if="socialLinks.length"
-                class="profile-links hero-animate"
-                style="--delay: 500ms"
-              >
-                <a
-                  v-for="link in socialLinks"
-                  :key="link.name"
-                  class="social-link"
-                  :href="link.url"
-                  :title="link.name"
-                  :target="link.url.startsWith('http') ? '_blank' : undefined"
-                  :rel="link.url.startsWith('http') ? 'noreferrer' : undefined"
-                  @pointermove="handleMagneticMove"
-                  @pointerleave="resetInteractiveEffect"
-                >
-                  <img
-                    v-if="link.icon && link.icon.startsWith('http')"
-                    class="social-img"
-                    :src="link.icon"
-                    :alt="link.name"
-                  />
-                  <svg
-                    v-else-if="getSocialIcon(link.iconClass || link.name)"
-                    class="social-svg"
-                    viewBox="0 0 24 24"
-                    v-html="getSocialIcon(link.iconClass || link.name)"
-                  />
-                  <span v-else>{{ link.name }}</span>
-                </a>
-              </div>
 
               <div class="hero-actions hero-animate" style="--delay: 600ms">
                 <a
@@ -106,20 +74,8 @@
                   @pointerleave="resetInteractiveEffect"
                   >读文章 <span aria-hidden="true">↓</span></a
                 >
-                <a
-                  class="secondary-action legacy-glass-action"
-                  href="/blog/about"
-                  @pointermove="handleMagneticMove"
-                  @pointerleave="resetInteractiveEffect"
-                  >关于我 <span aria-hidden="true">→</span></a
-                >
-                <a
-                  class="secondary-action legacy-glass-action"
-                  href="/ask"
-                  @pointermove="handleMagneticMove"
-                  @pointerleave="resetInteractiveEffect"
-                  >问我 <span aria-hidden="true">→</span></a
-                >
+                <a class="secondary-action" v-if="projects.length" href="#routes">看项目 ↓</a>
+                <a class="secondary-action" href="#contact">联系我 ↓</a>
               </div>
             </div>
             <ProfileDesk />
@@ -127,128 +83,105 @@
         </div>
       </section>
 
-      <section id="routes" class="routes-section" aria-labelledby="routes-title">
+      <section v-if="projects.length" id="routes" class="folio" aria-labelledby="routes-title">
         <div class="section-heading">
-          <div>
-            <p class="eyebrow">START HERE</p>
-            <h2 id="routes-title">从这里进入</h2>
-          </div>
-          <p class="routes-copy">外部站点与社交媒体入口，从这里探索更多内容。</p>
+          <h2 id="routes-title">最近在做什么</h2>
+          <span>01　/　项目</span>
         </div>
-
-        <div class="route-list">
+        <div class="projects">
+          <div class="project-list">
+            <div
+              v-for="(link, i) in projects"
+              :key="link.href"
+              class="project"
+              :class="{ current: selectedProject === link }"
+              @pointerenter="previewIndex = i"
+            >
+              <button
+                type="button"
+                :aria-pressed="selectedProject === link"
+                @focus="previewIndex = i"
+                @click="previewIndex = i"
+              >
+                <img
+                  v-if="link.logo"
+                  :src="link.logo"
+                  alt=""
+                  @error="$event.target.hidden = true"
+                />
+                {{ link.name }}
+              </button>
+              <a
+                :href="link.href"
+                :aria-label="'访问' + link.name"
+                :target="link.external ? '_blank' : undefined"
+                rel="noreferrer"
+                >↗</a
+              >
+            </div>
+          </div>
           <a
-            v-for="(link, index) in siteLinks"
-            :key="`${link.name}-${link.href}`"
-            class="route-link"
-            :class="{ 'is-last-odd': siteLinks.length % 2 === 1 && index === siteLinks.length - 1 }"
-            :href="link.href"
-            :target="link.external ? '_blank' : undefined"
-            :rel="link.external ? 'noreferrer' : undefined"
-            @click="handleRouteClick(link, $event)"
+            :key="selectedProject.href"
+            :href="selectedProject.href"
+            rel="noreferrer"
+            :target="selectedProject.external ? '_blank' : undefined"
+            :aria-label="'访问' + selectedProject.name"
+            class="project-print"
+            :class="'print-' + selectedProject.rank"
             @pointermove="handleTiltMove"
             @pointerleave="resetInteractiveEffect"
           >
-            <span class="route-visual" :class="{ 'has-logo': link.logo }" aria-hidden="true">
-              <img
-                v-if="link.logo"
-                :src="link.logo"
-                :alt="`${link.name} logo`"
-                @error="$event.target.style.display = 'none'"
-              />
+            <div class="print-art" aria-hidden="true">
+              <template v-if="selectedProject.rank === 0">
+                <div class="orbit" v-for="i in 9" :key="i" :style="{ '--i': i }"></div>
+                <img
+                  class="symbol"
+                  :src="selectedProject.logo"
+                  alt=""
+                  v-if="selectedProject.logo"
+                />
+              </template>
+              <div v-else-if="selectedProject.rank === 1" class="system">
+                <div v-for="i in 3" :key="i">
+                  <img v-if="i === 3 && selectedProject.logo" :src="selectedProject.logo" alt="" />
+                </div>
+              </div>
+              <div v-else-if="selectedProject.rank === 2" class="volume">
+                理想国<small>Litopia</small>
+              </div>
               <svg
-                v-if="getRouteSvg(link.name) && !link.logo"
-                class="route-svg"
-                viewBox="0 0 24 24"
-                v-html="getRouteSvg(link.name)"
-              />
-              <span v-if="!getRouteSvg(link.name) && !link.logo">{{ getSiteIcon(link.icon) }}</span>
-            </span>
-            <span class="route-copy">
-              <span class="route-index">0{{ index + 1 }}</span>
-              <strong>{{ link.name }}</strong>
-              <small>{{ getRouteHint(link) }}</small>
-            </span>
-            <span class="route-arrow" aria-hidden="true">↗</span>
+                v-else-if="selectedProject.rank === 3"
+                viewBox="0 0 600 350"
+                fill="none"
+                stroke="currentColor"
+              >
+                <path
+                  v-for="i in 42"
+                  :key="i"
+                  :d="
+                    'M-10 ' +
+                    (110 + i * 4) +
+                    ' C190 ' +
+                    (390 - i * 7) +
+                    ' 360 ' +
+                    (-170 + i * 12) +
+                    ' 620 ' +
+                    (160 + i * 2)
+                  "
+                />
+              </svg>
+              <strong v-else>{{ selectedProject.name }}</strong>
+            </div>
+            <span>{{ selectedProject.host || selectedProject.name }}　↗</span>
           </a>
         </div>
       </section>
 
-      <section id="honors" class="honors-section" aria-labelledby="honors-title">
+      <section id="articles" class="folio" aria-labelledby="articles-title">
         <div class="section-heading">
-          <div>
-            <p class="eyebrow">HONORS &amp; CREDENTIALS</p>
-            <h2 id="honors-title">荣誉与资质</h2>
-          </div>
-          <p class="routes-copy">记录值得被认真保存的学习、实践与成长。</p>
+          <h2 id="articles-title">最近在写什么</h2>
+          <span>02　/　写作</span>
         </div>
-
-        <div class="honors-marquee">
-          <div
-            v-for="(row, rowIndex) in honorRows"
-            :key="`honor-row-${rowIndex}`"
-            class="honor-marquee-row"
-            :class="rowIndex === 0 ? 'moves-left' : 'moves-right'"
-          >
-            <div
-              class="honor-marquee-track"
-              :style="{ '--honor-duration': `${Math.max(row.length * 5.4, 32)}s` }"
-            >
-              <div
-                v-for="copyIndex in 2"
-                :key="`honor-copy-${copyIndex}`"
-                class="honor-marquee-group"
-                :aria-hidden="copyIndex === 2 ? 'true' : undefined"
-              >
-                <button
-                  v-for="(honor, itemIndex) in row"
-                  :key="`${copyIndex}-${honor.id}`"
-                  class="honor-card"
-                  :class="{ 'has-image': hasHonorImage(honor) }"
-                  type="button"
-                  :tabindex="copyIndex === 1 ? 0 : -1"
-                  :aria-label="`查看荣誉详情：${honor.title}`"
-                  @click="openHonor(honor, $event.currentTarget)"
-                  @pointermove="handleTiltMove"
-                  @pointerleave="resetInteractiveEffect"
-                >
-                  <span class="honor-visual" aria-hidden="true">
-                    <img
-                      v-if="hasHonorImage(honor)"
-                      :src="honor.image"
-                      alt=""
-                      loading="lazy"
-                      @error="markHonorImageFailed(honor.id)"
-                    />
-                    <span v-else class="honor-placeholder">
-                      <span>{{ String(rowIndex + itemIndex * 2 + 1).padStart(2, '0') }}</span>
-                    </span>
-                  </span>
-                  <span class="honor-card-copy">
-                    <span class="honor-category">{{ honor.category }}</span>
-                    <strong>{{ honor.title }}</strong>
-                    <span class="honor-summary">{{ honor.summary }}</span>
-                    <span class="honor-meta">{{ honor.level }} · {{ honor.date }}</span>
-                  </span>
-                  <span class="honor-open" aria-hidden="true">展开 ↗</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="articles" class="writing-section" aria-labelledby="articles-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">{{ articleCountLabel }}<span v-if="latestArticle"> · 最近更新 {{ formatArticleDate(latestArticle.updatedTime) }}</span></p>
-            <h2 id="articles-title">文章列表</h2>
-          </div>
-          <a class="archive-link" href="/blog/log/article"
-            >浏览全部文章 <span aria-hidden="true">→</span></a
-          >
-        </div>
-
         <div id="categories" class="category-filter" aria-label="按分类筛选文章">
           <button
             class="category-chip"
@@ -274,23 +207,37 @@
           <div v-for="index in 3" :key="index" class="article-skeleton"></div>
         </div>
 
-        <div v-else-if="visibleArticles.length" class="article-grid">
+        <div
+          v-else-if="visibleArticles.length"
+          class="article-grid"
+          :style="{ '--article-rows': Math.max(1, Math.min(5, visibleArticles.length - 1)) }"
+        >
           <a
-            v-for="(article, index) in visibleArticles"
+            v-for="(article, index) in visibleArticles.slice(0, 6)"
             :key="article.id"
             class="article-entry"
             :class="{ featured: index === 0 }"
             :href="article.url"
+            @pointermove="handleTiltMove"
           >
             <div class="article-meta">
-              <span>{{ selectedCategoryName }}</span>
+              <span>{{
+                categories.find((c) => c.id === article.typeId)?.theme ||
+                (index ? '随笔与文章' : '最近更新')
+              }}</span>
               <time :datetime="article.updatedTime || undefined">{{
                 formatArticleDate(article.updatedTime)
               }}</time>
             </div>
             <h3>{{ article.topic }}</h3>
-            <p>{{ article.introduction }}</p>
-            <span class="article-read">阅读全文 <span aria-hidden="true">→</span></span>
+            <template v-if="index === 0">
+              <p>{{ article.introduction }}</p>
+              <span class="article-read">阅读全文 →</span>
+            </template>
+            <span v-else class="floating journal" aria-hidden="true"
+              >{{ article.topic }}
+              <small>灯下灯　/　{{ formatArticleDate(article.updatedTime) }}</small>
+            </span>
           </a>
         </div>
 
@@ -300,8 +247,44 @@
               selectedCategoryId === 'all' ? '文章列表正在同步。' : '这个分类下暂时没有公开文章。'
             }}
           </p>
-          <a href="/blog/log/article">进入文章档案 <span aria-hidden="true">→</span></a>
         </div>
+        <a class="archive-link" href="/blog/log/article">{{ articleCountLabel }} →</a>
+      </section>
+
+      <section v-if="archive.length" class="folio" id="honors" aria-labelledby="honors-title">
+        <div class="section-heading">
+          <h2 id="honors-title">经历与荣誉</h2>
+          <span>03　/　档案</span>
+        </div>
+        <button
+          v-for="honor in shownHonors"
+          :key="honor.id"
+          type="button"
+          class="archive-row"
+          @pointermove="handleTiltMove"
+          @click="openHonor(honor, $event.currentTarget)"
+          aria-haspopup="dialog"
+        >
+          <span>{{ honor.date?.slice(0, 4) }}</span
+          ><strong>{{ honor.title }}</strong> <span>{{ honor.category }}</span
+          ><span aria-hidden="true">↗</span>
+          <img
+            v-if="hasHonorImage(honor)"
+            class="floating"
+            :src="honor.image"
+            alt=""
+            loading="lazy"
+            @error="markHonorImageFailed(honor.id)"
+          />
+        </button>
+        <button
+          v-if="archive.length > 5"
+          class="more"
+          :aria-expanded="expanded"
+          @click="toggleArchive"
+        >
+          {{ expanded ? '收起档案 ↑' : '查看全部 ' + archive.length + ' 项 ↓' }}
+        </button>
       </section>
     </main>
 
@@ -408,27 +391,89 @@
           </section>
         </div>
       </Transition>
+      <div
+        v-if="qrDialogOpen"
+        class="qr-dialog-backdrop qr-overlay"
+        @click.self="closeQr"
+        @keydown.esc="closeQr"
+        @keydown.tab.prevent
+      >
+        <section class="qr-dialog" role="dialog" aria-modal="true" aria-label="公众号二维码">
+          <button
+            class="qr-close"
+            type="button"
+            aria-label="关闭二维码"
+            ref="qrClose"
+            @click="closeQr"
+          >
+            ×
+          </button>
+          <img v-if="!qrFailed" :src="qrImage" alt="公众号二维码" @error="qrFailed = true" />
+          <p v-if="qrFailed" class="qr-fallback">
+            {{
+              qrImage === '/uploads/wechat-qr.jpg'
+                ? '在微信中搜索公众号「灯火间」'
+                : '二维码暂时无法加载'
+            }}
+          </p>
+          <p v-else>扫码查看公众号</p>
+        </section>
+      </div>
     </Teleport>
-
-    <div v-if="qrDialogOpen" class="qr-dialog-backdrop" @click.self="qrDialogOpen = false">
-      <section class="qr-dialog" role="dialog" aria-modal="true" aria-label="公众号二维码">
+    <footer class="site-footer" id="contact" :class="{ lit }">
+      <div class="contact-wrap">
+        <div>
+          <h2>联系我</h2>
+          <div class="contact-links">
+            <a
+              v-for="link in contacts"
+              :key="link.href"
+              :href="link.href"
+              :target="link.external ? '_blank' : undefined"
+              rel="noreferrer"
+              @click="handleRouteClick(link, $event)"
+              >{{ link.name }} ↗</a
+            >
+            <a href="/blog/message">留言 ↗</a><a href="/ask">问我的 AI 分身 ↗</a>
+          </div>
+        </div>
         <button
-          class="qr-close"
+          class="lamp"
           type="button"
-          aria-label="关闭二维码"
-          @click="qrDialogOpen = false"
+          aria-label="台灯"
+          :aria-pressed="lit"
+          @click="lit = !lit"
         >
-          ×
+          <svg viewBox="0 0 260 210" fill="none" aria-hidden="true">
+            <path class="beam" d="M135 84 L80 190 H257 L202 84Z" fill="url(#lamplight)" />
+            <defs>
+              <linearGradient id="lamplight" x2="0" y2="1">
+                <stop stop-color="#ffc978" stop-opacity=".6" />
+                <stop offset="1" stop-color="#ffcd78" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M69 177 24 87 151 24 165 43"
+              stroke="#c3975c"
+              stroke-width="7"
+              stroke-linejoin="round"
+            />
+            <circle cx="24" cy="87" r="9" fill="#f2bc75" />
+            <path
+              d="M31 182Q31 162 69 162T107 182Z M127 84Q139 36 169 36T211 84Z"
+              fill="#286256"
+              stroke="#87a692"
+            />
+            <ellipse cx="169" cy="84" rx="42" ry="6" fill="currentColor" />
+            <path d="M194 88v32" stroke="#dfb980" />
+            <circle cx="194" cy="122" r="4" fill="#dfb980" />
+          </svg>
         </button>
-        <img :src="qrImage" alt="公众号二维码" />
-        <p>扫码查看公众号</p>
-      </section>
-    </div>
-
-    <footer class="site-footer">
-      <span>{{ homeText.siteAuthor }}</span>
-      <span>{{ homeText.siteUrl }}</span>
-      <a href="#top">回到顶部 ↑</a>
+      </div>
+      <div class="colophon">
+        <span>{{ homeText.siteAuthor }}</span
+        ><a href="#top">回到顶部 ↑</a>
+      </div>
     </footer>
   </div>
 </template>
@@ -444,6 +489,7 @@ import {
   formatArticleDate,
   getHomeText,
   normalizeArticles,
+  organizeLinks,
   normalizeSiteLink,
 } from '@/lib/homeContent';
 import { getHeaderScrollState, getMagneticOffset, getPointerEffect } from '@/lib/interaction';
@@ -452,7 +498,7 @@ import {
   profileSummary,
   getPublicHonors,
   mergePublicHonors,
-  splitHonorsIntoRows,
+  orderArchive,
 } from '@/lib/profileContent';
 import defaultSiteLinks from '@/assets/siteLinks.json';
 import ProfileDesk from '@/components/ProfileDesk.vue';
@@ -492,19 +538,25 @@ const socialLinks = ref([]);
 const visibleArticles = computed(() =>
   selectedCategoryId.value === 'all' ? articles.value : filteredArticles.value,
 );
-const honorRows = computed(() => splitHonorsIntoRows(publicHonors.value));
-const latestArticle = computed(() => visibleArticles.value[0] || articles.value[0] || null);
+const groupedLinks = computed(() => organizeLinks(siteLinks.value, socialLinks.value));
+const projects = computed(() => groupedLinks.value.projects);
+const contacts = computed(() => groupedLinks.value.contacts);
+const previewIndex = ref(0);
+const selectedProject = computed(() => projects.value[previewIndex.value] || projects.value[0]);
+const lit = ref(true);
+const expanded = ref(false);
+const archive = computed(() => orderArchive(publicHonors.value));
+const shownHonors = computed(() => (expanded.value ? archive.value : archive.value.slice(0, 5)));
+const toggleArchive = () => {
+  expanded.value = !expanded.value;
+  if (!expanded.value) nextTick(() => document.getElementById('honors')?.scrollIntoView());
+};
 const articleListLoading = computed(() => isLoading.value || isFilterLoading.value);
 const articleCountLabel = computed(() => {
   if (articleListLoading.value) return '文章加载中';
   if (!totalArticleCount.value) return '文章列表';
   return `全部文章 ${totalArticleCount.value} 篇`;
 });
-const selectedCategoryName = computed(() => {
-  if (selectedCategoryId.value === 'all') return '全部文章';
-  return categories.value.find((item) => item.id === selectedCategoryId.value)?.theme || '分类文章';
-});
-
 let lastScrollY = 0;
 
 const updateScrollState = () => {
@@ -635,38 +687,53 @@ const loadHome = async () => {
   articles.value = normalizeArticles(latest);
   categories.value = Array.isArray(categoryList)
     ? categoryList
-      .filter(
-        (item) => Number.isInteger(Number(item?.id)) && item?.theme && item.theme !== '全部文章',
-      )
-      .map((item) => ({
-        id: String(item.id),
-        theme: String(item.theme).trim(),
-      }))
+        .filter(
+          (item) => Number.isInteger(Number(item?.id)) && item?.theme && item.theme !== '全部文章',
+        )
+        .map((item) => ({
+          id: String(item.id),
+          theme: String(item.theme).trim(),
+        }))
     : [];
 
   isLoading.value = false;
 };
 
+let categoryRequest = 0;
 const selectCategory = async (categoryId) => {
   const normalizedId = String(categoryId);
   if (selectedCategoryId.value === normalizedId && normalizedId !== 'all') return;
 
+  const request = ++categoryRequest;
   selectedCategoryId.value = normalizedId;
   if (normalizedId === 'all') {
+    isFilterLoading.value = false;
     filteredArticles.value = [];
     return;
   }
 
   isFilterLoading.value = true;
-  filteredArticles.value = normalizeArticles(await getArticlesByCategory(normalizedId));
+  const response = await getArticlesByCategory(normalizedId);
+  if (request !== categoryRequest) return;
+  filteredArticles.value = normalizeArticles(response);
   isFilterLoading.value = false;
 };
 
+const qrClose = ref(null);
+const qrFailed = ref(false);
+let qrTrigger;
+const closeQr = () => {
+  qrDialogOpen.value = false;
+  nextTick(() => qrTrigger?.focus());
+};
 const handleRouteClick = (link, event) => {
   if (!link.qr) return;
   event.preventDefault();
+  qrTrigger = event.currentTarget;
+  qrFailed.value = false;
   qrImage.value = link.qrImage;
   qrDialogOpen.value = true;
+  nextTick(() => qrClose.value?.focus());
 };
 
 const hasHonorImage = (honor) => Boolean(honor?.image && !failedHonorImages.value.has(honor.id));
@@ -715,41 +782,6 @@ const updateFavicon = (url) => {
   link.href = url;
 };
 
-const getSocialIcon = (name) => {
-  const icons = {
-    GitHub:
-      '<path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12 24 5.37 18.63 0 12 0z" fill="currentColor"/>',
-    微信: '<path d="M8.69 3.46C3.88 3.46 0 6.47 0 10.18c0 2.04 1.08 3.87 2.76 5.11l-.55 1.65 1.92-1.05c.88.26 1.81.39 2.75.39.31 0 .62-.02.92-.06-.2-.64-.3-1.3-.3-1.98 0-3.7 3.34-6.72 7.45-6.72.22 0 .43.01.64.03C14.95 5.08 11.97 3.46 8.69 3.46zM5.18 7.3c.4 0 .72.32.72.72s-.32.72-.72.72a.72.72 0 01-.72-.72c0-.4.32-.72.72-.72zm4.3 0c.4 0 .72.32.72.72s-.32.72-.72.72a.72.72 0 01-.72-.72c0-.4.33-.72.72-.72z" fill="currentColor"/><path d="M16.5 7.3c-3.58 0-6.5 2.6-6.5 5.8 0 3.2 2.92 5.8 6.5 5.8.8 0 1.58-.14 2.3-.38l1.7.93-.5-1.53c1.4-1.1 2.3-2.57 2.3-4.22 0-3.2-2.92-5.8-6.5-5.8h.2c.3 0 0 0 0 0zm-2.5 2.6c.3 0 .55.24.55.53 0 .29-.25.53-.55.53-.3 0-.55-.24-.55-.53 0-.29.25-.53.55-.53zm4.5 0c.3 0 .55.24.55.53 0 .29-.25.53-.55.53-.3 0-.55-.24-.55-.53 0-.29.25-.53.55-.53z" fill="currentColor"/>',
-    公众号:
-      '<path d="M8.69 3.46C3.88 3.46 0 6.47 0 10.18c0 2.04 1.08 3.87 2.76 5.11l-.55 1.65 1.92-1.05c.88.26 1.81.39 2.75.39.31 0 .62-.02.92-.06-.2-.64-.3-1.3-.3-1.98 0-3.7 3.34-6.72 7.45-6.72.22 0 .43.01.64.03C14.95 5.08 11.97 3.46 8.69 3.46zM5.18 7.3c.4 0 .72.32.72.72s-.32.72-.72.72a.72.72 0 01-.72-.72c0-.4.32-.72.72-.72zm4.3 0c.4 0 .72.32.72.72s-.32.72-.72.72a.72.72 0 01-.72-.72c0-.4.33-.72.72-.72z" fill="currentColor"/><path d="M16.5 7.3c-3.58 0-6.5 2.6-6.5 5.8 0 3.2 2.92 5.8 6.5 5.8.8 0 1.58-.14 2.3-.38l1.7.93-.5-1.53c1.4-1.1 2.3-2.57 2.3-4.22 0-3.2-2.92-5.8-6.5-5.8h.2c.3 0 0 0 0 0zm-2.5 2.6c.3 0 .55.24.55.53 0 .29-.25.53-.55.53-.3 0-.55-.24-.55-.53 0-.29.25-.53.55-.53zm4.5 0c.3 0 .55.24.55.53 0 .29-.25.53-.55.53-.3 0-.55-.24-.55-.53 0-.29.25-.53.55-.53z" fill="currentColor"/>',
-  };
-  return icons[name] || null;
-};
-
-const getRouteSvg = (name) => {
-  return getSocialIcon(name);
-};
-
-const getSiteIcon = (icon) => {
-  const icons = {
-    Blog: '文',
-    Cloud: '云',
-    Fire: '创',
-    CompactDisc: '乐',
-    Compass: '↗',
-    Book: '书',
-    LaptopCode: '微',
-  };
-  return icons[icon] || '站';
-};
-
-const getRouteHint = (link) => {
-  if (link.qr) return '扫码打开';
-  if (link.external) return '外部站点';
-  if (link.href.startsWith('/blog')) return '博客内容';
-  return '站内页面';
-};
-
 onMounted(() => {
   updateScrollState();
   window.addEventListener('scroll', updateScrollState, { passive: true });
@@ -766,7 +798,7 @@ onBeforeUnmount(() => {
 .site-shell {
   --ink: #171b1a;
   --muted: #65706a;
-  --paper: #ebece5;
+  --paper: #f7f5ed;
   --forest: #1d4d40;
   --forest-deep: #102c27;
   --line: rgb(23 27 26 / 14%);
@@ -915,7 +947,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgb(9 24 20 / 48%);
+  background: linear-gradient(160deg, rgb(9 24 20 / 64%), rgb(12 38 31 / 80%));
 
   &::after {
     position: absolute;
@@ -942,6 +974,15 @@ onBeforeUnmount(() => {
   }
 }
 
+.hero:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4rem;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--paper));
+  opacity: calc((1 - var(--pullback, 1)) * 12);
+}
 .hero-content {
   width: min(92%, 78rem);
   padding: 7rem 0 5rem;
@@ -949,6 +990,7 @@ onBeforeUnmount(() => {
 }
 
 .profile-card {
+  scale: var(--pullback, 1);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   gap: clamp(1rem, 3vw, 3rem);
@@ -1011,67 +1053,12 @@ onBeforeUnmount(() => {
   text-wrap: pretty;
 }
 
-.profile-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  margin-top: 0.5rem;
-}
-
-.social-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 4rem;
-  min-height: 3rem;
-  padding: 0 1.1rem;
-  color: inherit;
-  font-size: 1.5rem;
-  border: 1px solid rgb(255 255 255 / 28%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 12%);
-  backdrop-filter: blur(0.5rem);
-  transform: translate3d(var(--magnetic-x, 0px), var(--magnetic-y, 0px), 0);
-  transition:
-    background 180ms ease,
-    box-shadow 180ms ease,
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &:hover {
-    background: rgb(255 255 255 / 24%);
-    box-shadow: 0 0.75rem 1.5rem rgb(4 17 13 / 18%);
-  }
-
-  span {
-    font-size: 0.88rem;
-    font-weight: 700;
-  }
-}
-
-.social-svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-.social-img {
-  width: 1.8rem;
-  height: 1.8rem;
-  object-fit: contain;
-  border-radius: 4px;
-}
-
-.route-svg {
-  width: 1.8rem;
-  height: 1.8rem;
-  color: inherit;
-}
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: .7rem;
+  gap: 0.7rem;
   align-items: center;
-  margin-top: .9rem;
+  margin-top: 0.9rem;
 }
 
 .primary-action,
@@ -1122,7 +1109,7 @@ onBeforeUnmount(() => {
 .secondary-action {
   padding: 0.9rem 1.1rem;
   color: #f7f9f0;
-  background: rgb(12 40 33 / 48%);
+  background: transparent;
 
   &:hover,
   &:focus-visible {
@@ -1130,574 +1117,428 @@ onBeforeUnmount(() => {
   }
 }
 
-.writing-section,
-.routes-section,
-.honors-section {
-  width: min(92%, 78rem);
-  margin: 0 auto;
-  padding: 7.5rem 0;
+.folio,
+.contact-wrap,
+.colophon {
+  width: min(88%, 72rem);
+  margin: auto;
 }
-
-.routes-section {
-  padding-top: 7.5rem;
-  padding-bottom: 7rem;
+.folio {
+  padding: clamp(4rem, 7vw, 7rem) 0;
+  scroll-margin-top: 3rem;
 }
-
-.section-heading {
-  display: flex;
-  gap: 2rem;
-  align-items: end;
-  justify-content: space-between;
-  margin-bottom: 2.4rem;
-
-  h2 {
-    margin: 0.45rem 0 0;
-    font-size: clamp(2rem, 4vw, 3.4rem);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: 0;
-  }
-
-  .eyebrow {
-    color: var(--forest);
-  }
+.folio + .folio {
+  border-top: 1px solid var(--line);
 }
-
-.archive-link {
-  color: var(--forest);
-
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
-    text-underline-offset: 0.3rem;
-  }
-}
-
-.category-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  align-items: center;
-  margin: -0.7rem 0 1.6rem;
-  padding: 0.55rem;
-  background: rgb(246 247 241 / 72%);
-  border: 1px solid rgb(255 255 255 / 70%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 84%),
-    0 1rem 2.4rem rgb(23 32 29 / 8%);
-  backdrop-filter: blur(1rem) saturate(145%);
-}
-
-.category-chip {
-  min-height: 2.6rem;
-  padding: 0 1rem;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition:
-    color 180ms ease,
-    background 180ms ease,
-    transform 180ms ease;
-
-  &:hover,
-  &:focus-visible {
-    color: var(--ink);
-    background: rgb(255 255 255 / 70%);
-    outline: none;
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-
-  &.active {
-    color: #f6f9ed;
-    background: var(--forest);
-  }
-}
-
-.article-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  background: var(--line);
-  border: 1px solid var(--line);
-}
-
-.article-entry,
-.article-skeleton {
-  min-height: 19rem;
-  padding: 1.5rem;
-  background: var(--paper);
-}
-
-.article-entry {
-  display: flex;
-  flex-direction: column;
-  color: var(--ink);
-  transition:
-    background 200ms ease,
-    color 200ms ease;
-
-  &:hover,
-  &:focus-visible {
-    color: #f6f9ed;
-    background: var(--forest);
-    outline: none;
-  }
-
-  &.featured {
-    grid-row: span 2;
-    min-height: 100%;
-    color: #f6f9ed;
-    background: var(--forest);
-
-    h3 {
-      font-size: clamp(2rem, 3vw, 3.5rem);
-    }
-  }
-}
-
+.section-heading,
+.colophon,
+.contact-wrap,
+.project,
 .article-meta {
   display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
-  color: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
-  opacity: 0.7;
-}
-
-.article-entry h3 {
-  margin: auto 0 1rem;
-  font-size: 1.55rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0;
-  text-wrap: balance;
-}
-
-.article-entry p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  color: inherit;
-  font-size: 0.95rem;
-  line-height: 1.7;
-  opacity: 0.78;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.article-read {
-  margin-top: 1.75rem;
-  font-size: 0.85rem;
-}
-
-.article-skeleton {
-  background: linear-gradient(
-    90deg,
-    rgb(217 221 211 / 70%),
-    rgb(235 236 229),
-    rgb(217 221 211 / 70%)
-  );
-  background-size: 220% 100%;
-  animation: shimmer 1.4s ease infinite;
-}
-
-.article-empty {
-  display: flex;
-  gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem 0;
-  border-top: 1px solid var(--line);
+}
+.section-heading {
+  margin-bottom: clamp(2rem, 4vw, 3.6rem);
+}
+.section-heading span,
+.article-meta,
+.colophon,
+.archive-row span {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+h2 {
+  font:
+    600 clamp(2rem, 4vw, 3.75rem)/1.2 'Songti SC',
+    serif;
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+.projects,
+.article-grid {
+  display: grid;
+  grid-template-columns: 4fr 6fr;
+  gap: 6%;
+  align-items: center;
+}
+.project,
+.archive-row,
+.article-entry:not(.featured) {
   border-bottom: 1px solid var(--line);
-
-  p {
-    margin: 0;
-  }
-
-  a {
-    color: var(--forest);
-  }
 }
-
-.routes-copy {
-  max-width: 25rem;
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.7;
-}
-
-.honors-section {
-  padding-top: 0;
-}
-
-.honors-marquee {
-  --honor-gap: clamp(0.75rem, 1.3vw, 1.1rem);
-  display: grid;
-  gap: var(--honor-gap);
-  overflow: hidden;
-  perspective: 1100px;
-  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
-}
-
-.honor-marquee-row {
-  width: 100%;
-  padding: 0.4rem 0 0.65rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  &:hover .honor-marquee-track,
-  &:focus-within .honor-marquee-track,
-  &:active .honor-marquee-track {
-    animation-play-state: paused;
-  }
-}
-
-.honor-marquee-track {
-  display: flex;
-  gap: var(--honor-gap);
-  width: max-content;
-  will-change: transform;
-  animation: honor-marquee var(--honor-duration) linear infinite;
-}
-
-.honor-marquee-row.moves-right .honor-marquee-track {
-  animation-direction: reverse;
-}
-
-.honor-marquee-group {
-  display: flex;
-  flex: none;
-  gap: var(--honor-gap);
-}
-
-.honor-card {
-  position: relative;
-  display: grid;
-  flex: 0 0 clamp(18rem, 26vw, 23rem);
-  width: clamp(18rem, 26vw, 23rem);
-  min-height: 13.5rem;
-  padding: 0;
-  overflow: hidden;
-  color: #f6f8f0;
-  font: inherit;
-  text-align: left;
-  background: #23483e;
-  border: 1px solid rgb(255 255 255 / 52%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 52%),
-    0 1.2rem 3rem rgb(16 44 39 / 13%);
-  cursor: pointer;
-  transform: perspective(1100px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg))
-    rotateZ(0deg);
-  transform-style: preserve-3d;
+.project {
   transition:
-    border-color 120ms ease,
-    box-shadow 240ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &::after {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    content: '';
-    background:
-      radial-gradient(
-        circle at var(--spotlight-x, 50%) var(--spotlight-y, 50%),
-        rgb(255 255 255 / 20%),
-        transparent 32%
-      ),
-      linear-gradient(180deg, transparent 22%, rgb(10 31 26 / 88%) 100%);
-  }
-
-  &:hover,
-  &:focus-visible {
-    z-index: 2;
-    border-color: rgb(184 231 204 / 88%);
-    outline: 3px solid rgb(29 77 64 / 72%);
-    outline-offset: 4px;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 64%),
-      0 1.8rem 4rem rgb(16 44 39 / 22%);
-    transform: perspective(1100px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg))
-      translateY(-0.32rem) scale(1.012);
-  }
-
-  &:active {
-    transform: perspective(1100px) scale(0.988);
-  }
+    color 0.25s,
+    padding 0.25s;
+  color: #67716a;
 }
-
-.honor-visual {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: hidden;
-  background: #cfdbd2;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: saturate(72%) contrast(94%);
-    transform: scale(1.025);
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
+.project.current {
+  color: var(--forest);
+  border-color: currentColor;
+  padding-left: 0.65rem;
 }
-
-.honor-card:hover .honor-visual img,
-.honor-card:focus-visible .honor-visual img {
-  transform: scale(1.075);
+.project button,
+.archive-row,
+.category-chip,
+.more,
+.lamp {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  padding: 0;
 }
-
-.honor-placeholder {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: rgb(255 255 255 / 34%);
-  background:
-    linear-gradient(135deg, rgb(255 255 255 / 14%) 0 1px, transparent 1px 18px),
-    radial-gradient(circle at 22% 18%, #668c7d, transparent 34%),
-    linear-gradient(145deg, #274f44, #112f29);
-  background-size:
-    18px 18px,
-    auto,
-    auto;
-
-  span {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: clamp(4rem, 10vw, 8rem);
-    font-weight: 700;
-    letter-spacing: -0.08em;
-  }
-}
-
-.honor-card-copy {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  align-content: end;
-  min-height: inherit;
-  padding: clamp(1.2rem, 2.4vw, 1.8rem);
-  transform: translateZ(1.5rem);
-
-  strong {
-    max-width: 24ch;
-    margin-top: 0.45rem;
-    font-size: clamp(1.15rem, 2vw, 1.7rem);
-    line-height: 1.16;
-    text-wrap: balance;
-  }
-}
-
-.honor-category {
-  color: #b7e7ce;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.honor-summary {
-  max-width: 48ch;
-  margin-top: 0.7rem;
-  color: rgb(246 248 240 / 76%);
-  line-height: 1.58;
-  text-wrap: pretty;
-}
-
-.honor-meta {
-  margin-top: 1rem;
-  color: rgb(246 248 240 / 64%);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.honor-open {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 2;
-  padding: 0.42rem 0.55rem;
-  color: rgb(246 248 240 / 74%);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  background: rgb(10 31 26 / 32%);
-  border: 1px solid rgb(255 255 255 / 22%);
-  backdrop-filter: blur(0.6rem);
-  transform: translateZ(2rem);
-}
-
-.route-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
-}
-
-.route-link.is-last-odd {
-  grid-column: 1 / -1;
-}
-
-.route-link {
-  position: relative;
-  display: grid;
-  grid-template-columns: 3.8rem minmax(0, 1fr) auto;
+.project button {
+  display: flex;
   gap: 1rem;
   align-items: center;
-  min-height: 8.8rem;
-  padding: 1.1rem;
-  overflow: hidden;
-  color: var(--ink);
-  background: rgb(246 247 241 / 72%);
-  border: 1px solid rgb(255 255 255 / 72%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 86%),
-    0 1.2rem 3rem rgb(23 32 29 / 8%);
-  backdrop-filter: blur(1rem) saturate(145%);
-  transform: perspective(900px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
-  transform-style: preserve-3d;
-  transition:
-    color 180ms ease,
-    background 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &::before {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: '';
-    border: 1px solid rgb(90 187 153 / 72%);
-    border-radius: inherit;
-    background: radial-gradient(
-      circle at var(--spotlight-x, 50%) var(--spotlight-y, 50%),
-      rgb(103 209 168 / 24%),
-      transparent 34%
-    );
-    opacity: 0;
-    transition: opacity 180ms ease;
-  }
-
-  > * {
-    position: relative;
-    z-index: 1;
-  }
-
-  &:hover,
-  &:focus-visible {
-    transform: perspective(900px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg))
-      translate3d(0, -0.12rem, 0);
-    color: var(--forest);
-    background: rgb(255 255 255 / 86%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 92%),
-      0 1.6rem 3.6rem rgb(23 32 29 / 12%);
-    outline: none;
-
-    &::before {
-      opacity: 1;
-    }
-  }
-
-  &:active {
-    transform: perspective(900px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg))
-      translate3d(0, 0, 0) scale(0.99);
-  }
+  flex: 1;
+  padding: 1.65rem 0;
+  font-size: clamp(1.15rem, 2vw, 1.65rem);
+  font-weight: 550;
+  text-align: left;
 }
-
-.route-visual {
+.project img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  border-radius: 23%;
+}
+.project > a {
+  font-size: 1.5rem;
+  padding: 0.7rem;
+}
+.project-print {
+  aspect-ratio: 1.6;
+  position: relative;
   display: grid;
-  width: 3.8rem;
-  height: 3.8rem;
   place-items: center;
-  color: #f6f9ed;
-  background: var(--forest);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
-  font-size: 1rem;
-  font-weight: 800;
-
-  &.has-logo {
-    background: rgb(255 255 255 / 74%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 88%),
-      0 0.7rem 1.6rem rgb(23 32 29 / 10%);
-  }
-
-  img {
-    width: 72%;
-    height: 72%;
-    object-fit: contain;
-  }
+  background: #133c33;
+  color: #ebefe0;
+  overflow: hidden;
+  animation: reveal 0.45s ease both;
+  isolation: isolate;
 }
-
-.route-copy {
+.project-print > span {
+  position: absolute;
+  bottom: 6%;
+  left: 5%;
+  font: 0.86rem monospace;
+}
+.print-art {
   display: grid;
-  min-width: 0;
-  gap: 0.24rem;
-
-  strong {
-    overflow: hidden;
-    color: inherit;
-    font-size: clamp(1.08rem, 1.6vw, 1.42rem);
-    font-weight: 800;
-    line-height: 1.15;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 700;
-  }
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  transform: perspective(800px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+  transition: transform 0.3s ease-out;
 }
-
-.route-index {
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+.orbit {
+  position: absolute;
+  width: 65%;
+  height: 52%;
+  border-radius: 100%;
+  border: 1px solid #d4ffba80;
+  transform: rotate(calc(var(--i) * 10deg - 53deg));
 }
-
-.route-arrow {
-  align-self: start;
-  color: var(--muted);
-  font-weight: 800;
+.symbol {
+  width: 17%;
+  filter: brightness(0) invert(1);
 }
-
-.site-footer {
+.print-0 {
+  background: radial-gradient(ellipse at 48% 52%, #557950, #12382f 68%);
+}
+.print-1 {
+  background: linear-gradient(140deg, #c2d6e5, #658298);
+  color: white;
+}
+.system {
+  width: 42%;
+  aspect-ratio: 1;
+  transform: rotateX(58deg) rotateZ(-36deg);
+  transform-style: preserve-3d;
+}
+.system div {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ffffffb5;
+  background: #ffffff54;
+  border-radius: 16%;
+  box-shadow: -18px 30px 38px #06285130;
+  display: grid;
+  place-items: center;
+}
+.system div:first-child {
+  transform: translateZ(-52px);
+}
+.system div:last-child {
+  transform: translateZ(52px);
+  background: #fff9;
+}
+.system img {
+  width: 45%;
+  border-radius: 20%;
+}
+.print-2 {
+  background: linear-gradient(125deg, #5d3025, #ad6642 60%, #9c5b40);
+}
+.volume {
+  width: 32%;
+  aspect-ratio: 0.76;
+  background: linear-gradient(90deg, #cec1a2, #ede4ce 4%, #d7c8a8 6%, #f6efd9 8%, #ebdfc5);
+  color: #452e21;
+  transform: rotate(-13deg);
+  box-shadow:
+    2px 3px #baac93,
+    5px 6px #fff9e8,
+    18px 24px 30px #2d100d77;
+  padding: 10% 6%;
+  font:
+    600 clamp(1.2rem, 2.8vw, 2.8rem) 'Songti SC',
+    serif;
+  white-space: nowrap;
+}
+.volume small {
+  display: block;
+  font: italic 1rem Georgia;
+  margin-top: 0.6rem;
+}
+.print-3 {
+  background: linear-gradient(130deg, #142854, #1560b7);
+  color: #c5e7ff;
+}
+.print-3 svg {
+  width: 108%;
+}
+.category-filter,
+.contact-links {
   display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  width: min(92%, 78rem);
-  margin: 0 auto;
-  padding: 1.5rem 0 2.2rem;
+  gap: 0.75rem 1.5rem;
+  flex-wrap: wrap;
+}
+.category-filter {
+  margin-bottom: 2rem;
   color: var(--muted);
-  font-size: 0.76rem;
-  border-top: 1px solid var(--line);
+}
+.category-chip {
+  padding: 0.3rem 0;
+  border-bottom: 2px solid transparent;
+}
+.category-chip.active,
+.category-chip:hover {
+  color: var(--forest);
+  border-color: currentColor;
+}
+.article-grid {
+  grid-template-columns: 5fr 6fr;
+  align-items: stretch;
+  gap: 0 6%;
+}
+.article-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1.35rem 0;
+  transition: color 0.2s;
+}
+.article-entry:hover,
+.archive-row:hover,
+.more:hover,
+.archive-link:hover {
+  color: #31785e;
+}
+.article-entry h3 {
+  font-size: clamp(1.05rem, 1.6vw, 1.42rem);
+  margin: 0;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.featured {
+  min-height: 25rem;
+  justify-content: end;
+  padding: clamp(1.4rem, 3vw, 3rem);
+  background: radial-gradient(ellipse at 70% 8%, #4e7964, transparent 50%), #102f29;
+  color: #f9edd3;
+  isolation: isolate;
+  overflow: hidden;
+}
+.featured:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  right: -13%;
+  top: -25%;
+  background: repeating-radial-gradient(circle, transparent 0 7px, #e4ca9138 7px 8px);
+}
+.featured:hover,
+.featured .article-meta {
+  color: #fff7e3;
+}
+.featured h3 {
+  font:
+    600 clamp(1.8rem, 3vw, 3rem)/1.3 'Songti SC',
+    serif;
+}
+.featured p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.85;
+  margin: 0.4rem 0 1.2rem;
+  color: #e1dfcd;
+}
+.floating {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  left: clamp(8rem, var(--spotlight-x, 65%), calc(100% - 8rem));
+  top: 50%;
+  width: 15rem;
+  max-height: 15rem;
+  object-fit: contain;
+  box-shadow: 0 1rem 2rem #0b221d29;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(-4deg) scale(0.92);
+  transition:
+    opacity 0.18s,
+    transform 0.25s,
+    left 0.18s;
+}
+.journal {
+  aspect-ratio: 0.8;
+  width: 10rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1rem;
+  background: #cfa875;
+  color: #2d281e;
+  font:
+    600 1.2rem 'Songti SC',
+    serif;
+  border-left: 6px double #784a30;
+  overflow: hidden;
+}
+.journal small {
+  font: 0.66rem system-ui;
+  border-top: 1px solid currentColor;
+  padding-top: 0.75rem;
+}
+.article-entry:nth-child(odd) .journal {
+  background: #193e34;
+  color: #f0e2c3;
+  border-color: #cba964;
+}
+.qr-overlay {
+  --muted: #173c34;
+}
+.qr-fallback {
+  padding: 2.6rem 0 1.5rem;
+}
+.article-grid:has(.featured:only-child) {
+  grid-template-columns: 1fr;
+}
+.article-grid .featured {
+  grid-row: 1 / span var(--article-rows, 5);
+}
 
-  a {
-    color: inherit;
-
-    &:hover,
-    &:focus-visible {
-      color: var(--forest);
-    }
+@media (hover: hover) and (min-width: 761px) {
+  :is(.article-entry, .archive-row):hover .floating {
+    opacity: 1;
+    transform: translate(-50%, -64%) rotate(4deg);
   }
+}
+.article-skeleton {
+  min-height: 10rem;
+  background: #1128190a;
+}
+.archive-link,
+.more {
+  color: var(--forest);
+  font-weight: 600;
+  margin-top: 2rem;
+  display: inline-flex;
+}
+.archive-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 12% 1fr 18% auto;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  padding: 1.5rem 0;
+}
+.archive-row strong {
+  font-size: clamp(1rem, 1.7vw, 1.4rem);
+  font-weight: 500;
+}
+.archive-row span:last-of-type {
+  font-size: 1.4rem;
+}
+.site-footer {
+  color: #f0ead8;
+  background: #0b211d;
+  padding: 4rem 0 2rem;
+  position: relative;
+  isolation: isolate;
+}
+.site-footer:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(ellipse at 78% 45%, #ae722b55, transparent 48%);
+  transition: opacity 0.6s;
+}
+.site-footer.lit:before,
+.lit .beam {
+  opacity: 1;
+}
+.contact-links {
+  margin: 2rem 0;
+}
+.site-footer a:hover {
+  color: #ffd88d;
+}
+.site-footer :focus-visible {
+  outline-color: #ffd88d;
+}
+.colophon {
+  border-top: 1px solid #ffffff30;
+  padding-top: 1.5rem;
+  margin-top: 3rem;
+  color: #c6ccc0;
+}
+.lamp {
+  width: min(26vw, 19rem);
+  color: #706451;
+  flex: none;
+}
+.lit .lamp {
+  color: #ffdf91;
+}
+.beam {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.lamp svg {
+  width: 100%;
+  transition: transform 0.3s;
+}
+.lamp:hover svg {
+  transform: rotate(2deg);
 }
 
 .qr-dialog-backdrop {
@@ -1921,15 +1762,6 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes honor-marquee {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(calc(-50% - var(--honor-gap) / 2), 0, 0);
-  }
-}
-
 @keyframes hero-item-in {
   0% {
     opacity: 0;
@@ -2017,43 +1849,82 @@ onBeforeUnmount(() => {
     text-align: center;
   }
 
-  .profile-links,
   .hero-actions {
     justify-content: center;
   }
 
-  .profile-avatar { justify-self: center; width: 3.75rem; }
-  .profile-identity { gap: .45rem; }
-  .profile-tagline { font-size: .93rem; }
-  .profile-intro { font-size: .94rem; line-height: 1.65; }
-  .profile-links { margin-top: .15rem; }
-  .profile-card { gap: .5rem; }
-  .hero-actions { margin-top: .4rem; }
-  .hero-actions a { padding: .7rem; font-size: .88rem; }
-  .hero-actions { gap: .45rem; }
-  .writing-section,
-  .routes-section,
-  .honors-section {
-    padding-top: 5rem;
-    padding-bottom: 5rem;
+  .profile-avatar {
+    justify-self: center;
+    width: 3.75rem;
+  }
+  .profile-identity {
+    gap: 0.45rem;
+  }
+  .profile-tagline {
+    font-size: 0.93rem;
+  }
+  .profile-intro {
+    font-size: 0.94rem;
+    line-height: 1.65;
   }
 
-  .honors-section {
-    padding-top: 0;
+  .profile-card {
+    gap: 0.5rem;
   }
-
-  .honors-marquee {
-    margin-inline: -0.35rem;
-    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  .hero-actions {
+    margin-top: 0.4rem;
   }
-
-  .honor-card {
-    flex-basis: min(78vw, 19rem);
-    width: min(78vw, 19rem);
-    min-height: 12.5rem;
+  .hero-actions a {
+    padding: 0.7rem;
+    font-size: 0.88rem;
   }
-
+  .hero-actions {
+    gap: 0.45rem;
+  }
+  .projects,
+  .article-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .project button {
+    padding: 1rem 0;
+  }
+  .project-print {
+    margin-top: 1.5rem;
+  }
+  .section-heading span {
+    font-size: 0.74rem;
+  }
+  .article-grid .featured {
+    min-height: 19rem;
+    grid-row: auto;
+  }
+  .archive-row {
+    grid-template-columns: 3rem 1fr auto;
+    gap: 0.5rem;
+    padding: 1rem 0;
+  }
+  .archive-row span:nth-of-type(2),
+  .floating {
+    display: none;
+  }
+  .site-footer {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+  .contact-links {
+    font-size: 0.9rem;
+    gap: 1rem;
+  }
+  .lamp {
+    width: 33vw;
+  }
+  .category-filter {
+    gap: 0.4rem 1rem;
+    font-size: 0.9rem;
+  }
+  .volume {
+    font-size: clamp(1.1rem, 5vw, 2rem);
+  }
   .honor-dialog-panel {
     grid-template-columns: 1fr;
     max-height: 92dvh;
@@ -2063,49 +1934,11 @@ onBeforeUnmount(() => {
     min-height: 15rem;
     max-height: 38dvh;
   }
-
-  .route-link.is-last-odd {
-    grid-column: auto;
-  }
-
-  .section-heading,
-  .article-empty,
-  .site-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .article-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .article-entry.featured {
-    grid-row: auto;
-  }
-
-  .article-entry,
-  .article-skeleton {
-    min-height: 15rem;
-  }
-
-  .route-list {
-    grid-template-columns: 1fr;
-  }
-
-  .route-link {
-    grid-template-columns: 2.8rem 1fr auto;
-    min-height: 7.2rem;
-  }
-
-  .route-visual {
-    width: 2.8rem;
-    height: 2.8rem;
-  }
 }
 
 @media (max-width: 640px) {
   .homepage-mobile-content-spacer {
-    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    padding-bottom: 0;
   }
 
   .homepage-mobile-tab-bar {
@@ -2191,6 +2024,12 @@ onBeforeUnmount(() => {
     transform: translateX(-50%);
   }
 
+  .profile-card {
+    scale: 1;
+  }
+  .hero:after {
+    display: none;
+  }
   .hero::before {
     animation: none;
   }
@@ -2198,39 +2037,13 @@ onBeforeUnmount(() => {
   .hero-bg,
   .hero-shade::after,
   .hero-animate,
-  .social-link,
   .legacy-glass-action,
-  .route-link,
-  .honor-card,
-  .honor-visual img {
+  .project-print,
+  .print-art,
+  .lamp svg {
     transform: none !important;
     animation: none !important;
   }
-
-  .honor-card {
-    opacity: 1;
-    translate: none;
-  }
-
-  .honors-marquee {
-    mask-image: none;
-    -webkit-mask-image: none;
-  }
-
-  .honor-marquee-row {
-    scroll-snap-type: x proximity;
-  }
-
-  .honor-marquee-track {
-    transform: none !important;
-    animation: none !important;
-    will-change: auto;
-  }
-
-  .honor-card {
-    scroll-snap-align: start;
-  }
-
   .hero-animate {
     opacity: 1;
   }

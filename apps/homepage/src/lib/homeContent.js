@@ -34,6 +34,7 @@ export const normalizeArticles = (response) => {
     .filter((article) => Number.isInteger(Number(article?.id)) && Number(article.id) > 0)
     .map((article) => ({
       id: Number(article.id),
+      typeId: String(article.typeId ?? ''),
       topic: getText(article.topic, '未命名文章'),
       introduction: getText(article.introduction, '这篇文章暂未提供摘要。'),
       updatedTime: article.updatedTime || article.createTime || null,
@@ -79,3 +80,42 @@ export const normalizeQuote = (data) => ({
   text: getText(data?.hitokoto, DEFAULT_HOME_TEXT.descText),
   from: getText(data?.from, DEFAULT_HOME_TEXT.siteName),
 });
+
+const projectHosts = ['x-creative.team', 'finlaw.cloud', 'litopia.space', 'wunoai.com'];
+
+export function organizeLinks(sites, social = []) {
+  const profiles = Array.isArray(social)
+    ? social.filter((item) => typeof item?.url === 'string')
+    : [];
+  const projects = [];
+  const contacts = [];
+  const seen = new Set();
+  for (const link of [
+    ...sites,
+    ...profiles.map((item) => normalizeSiteLink({ ...item, link: item.url })),
+  ]) {
+    const key = link.href.replace(/\/$/, '');
+    if (seen.has(key) || !/^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(link.href)) continue;
+    seen.add(key);
+    let host = '';
+    if (link.external) {
+      try {
+        host = new URL(link.href).hostname.replace(/^www\./, '');
+      } catch {
+        continue;
+      }
+    }
+    if (
+      link.qr ||
+      host === 'github.com' ||
+      link.href.startsWith('mailto:') ||
+      (profiles.some((item) => item?.url === link.href) && !projectHosts.includes(host))
+    ) {
+      contacts.push(link);
+    } else {
+      projects.push({ ...link, host, rank: projectHosts.indexOf(host) });
+    }
+  }
+  projects.sort((a, b) => (a.rank < 0 ? Infinity : a.rank) - (b.rank < 0 ? Infinity : b.rank));
+  return { projects, contacts };
+}

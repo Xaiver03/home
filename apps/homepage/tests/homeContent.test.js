@@ -7,24 +7,36 @@ import {
   getPublicHonors,
   mergePublicHonors,
   normalizeHonor,
-  splitHonorsIntoRows,
+  orderArchive,
 } from '@/lib/profileContent.js';
 import {
   DEFAULT_HOME_TEXT,
   getArticleUrl,
   getHomeText,
   normalizeArticles,
+  organizeLinks,
   normalizeQuote,
   normalizeSiteLink,
 } from '@/lib/homeContent.js';
 
 describe('home content helpers', () => {
   it('旧版介绍更新时不覆盖分别自定义的职业或简介', () => {
-    expect(profileSummary({ profession: '作者', introduction: '我正在构建 finlaw.cloud 财务法务一体化智能体，也持续经营个人网站、团队官网、文学网站与一站式文创定制服务。' })).toEqual({
+    expect(
+      profileSummary({
+        profession: '作者',
+        introduction:
+          '我正在构建 finlaw.cloud 财务法务一体化智能体，也持续经营个人网站、团队官网、文学网站与一站式文创定制服务。',
+      }),
+    ).toEqual({
       profession: '作者',
       introduction: DEFAULT_PROFILE.introduction,
     });
-    expect(profileSummary({ profession: 'AI 全栈多终端开发 / FDE 工程师 / 创意文化产业创业者', introduction: '新介绍' })).toEqual({
+    expect(
+      profileSummary({
+        profession: 'AI 全栈多终端开发 / FDE 工程师 / 创意文化产业创业者',
+        introduction: '新介绍',
+      }),
+    ).toEqual({
       profession: DEFAULT_PROFILE.profession,
       introduction: '新介绍',
     });
@@ -99,14 +111,37 @@ describe('home content helpers', () => {
     ).toBe('');
   });
 
-  it('splits honors into two balanced marquee rows without losing their order', () => {
-    const honors = Array.from({ length: 7 }, (_, index) => ({ id: `honor-${index + 1}` }));
-
-    expect(splitHonorsIntoRows(honors)).toEqual([
-      [honors[0], honors[2], honors[4], honors[6]],
-      [honors[1], honors[3], honors[5]],
+  it('只在已公开条目中选取代表项，不重新加入后台隐藏的荣誉', () => {
+    const entries = mergePublicHonors([
+      { id: 'three-innovation-national-second', visibility: 'private' },
+      { id: 'accounting-junior-qualification' },
+      { id: 'social-enterprise-first' },
     ]);
-    expect(splitHonorsIntoRows([])).toEqual([[], []]);
+    expect(orderArchive(entries).map((item) => item.id)).toEqual([
+      'social-enterprise-first',
+      'accounting-junior-qualification',
+    ]);
+    expect(orderArchive([])).toEqual([]);
+  });
+
+  it('项目与联系方式分开，保留新增站点和二维码，合并重复社交地址', () => {
+    const { projects, contacts } = organizeLinks(
+      [
+        ...defaultSiteLinks.map(normalizeSiteLink),
+        normalizeSiteLink({ name: '新项目', link: '/new' }),
+      ],
+      [{ name: 'GitHub', url: 'https://github.com/Xaiver03' }],
+    );
+    expect(projects.map((item) => item.href)).toEqual([
+      'https://x-creative.team',
+      'https://finlaw.cloud',
+      'https://litopia.space',
+      'https://wunoai.com',
+      '/new',
+    ]);
+    expect(contacts.map((item) => item.name)).toEqual(['GitHub', '公众号']);
+    expect(contacts[1].qr).toBe(true);
+    expect(organizeLinks([], [])).toEqual({ projects: [], contacts: [] });
   });
 
   it('uses configured home text without losing missing defaults', () => {

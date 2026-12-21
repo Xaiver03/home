@@ -279,14 +279,18 @@ export const getPublicHonors = () =>
     .map(normalizeHonor)
     .sort((left, right) => left.order - right.order);
 
-export const splitHonorsIntoRows = (honors = []) =>
-  honors.reduce(
-    (rows, honor, index) => {
-      rows[index % 2].push(honor);
-      return rows;
-    },
-    [[], []],
-  );
+const highlights = [
+  'three-innovation-national-second',
+  'social-enterprise-first',
+  'career-planning-beijing-silver',
+  'mathematical-modeling-first',
+  'accounting-junior-qualification',
+];
+
+export function orderArchive(honors) {
+  const rank = ({ id }) => highlights.includes(id) ? highlights.indexOf(id) : highlights.length;
+  return [...honors].sort((a, b) => rank(a) - rank(b));
+}
 
 export const mergePublicHonors = (configuredHonors) => {
   if (!Array.isArray(configuredHonors)) return getPublicHonors();
