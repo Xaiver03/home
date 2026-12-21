@@ -45,6 +45,9 @@ const socialLinks = computed(() => {
   return safeParse(store.$state.config['about-social-links']?.content, []);
 });
 
+const skills = computed(() => safeParse(store.$state.config['skill-item']?.content, []));
+const career = computed(() => safeParse(store.$state.config['career-line']?.content, []));
+
 const pageTexts = computed(() => {
   return safeParse(store.$state.config['about-page-texts']?.content, {});
 });
@@ -108,11 +111,10 @@ const cloudInit = () => {
 let thoughtsIndex = ref(0);
 let thoughtsInterval = null;
 const getRandomIndex = (arr, excludeIndex, clearIntervalOrNot = false) => {
+  if (!arr || arr.length < 2) return 0;
   // 取数组的随机索引，除了excludeIndex
   // 创建一个包含所有可能索引的数组（排除 excludeIndex）
   const indices = arr.map((_, i) => i).filter((i) => i !== excludeIndex);
-  // 如果没有可选索引，返回 null
-  if (indices.length === 0) return null;
   // 从剩余索引中随机选择一个
   const randomIndex = Math.floor(Math.random() * indices.length);
   if (clearIntervalOrNot) {
@@ -173,31 +175,32 @@ onBeforeUnmount(() => {
     </a-card>
 
     <!-- 关于本站 -->
-    <h1>
-      {{ pageTexts.aboutWebTitle || '关于本站'
-      }}<span>{{ pageTexts.aboutWebSubtitle || 'About Web' }}</span>
-    </h1>
-    <a-card
-      class="card about-web-card overflow-hidden relative my-8 blog-glass-panel"
-      data-pointer-surface="panel"
-      v-motion-fade-visible-once
-    >
-      <RepeatParallaxSlide :containerClass="'describe-card'">
-        <div v-for="item in store.$state.config['about-me-slide']?.content" :key="item.title">
-          <div class="describe-card relative card flex flex-col justify-center items-center">
-            <img class="md:w-full absolute top-0" :src="item.image" />
-            <h3 class="card-title text-center mb-8">{{ item.title }}</h3>
-            <p
-              class="w-4/5 text-center my-8"
-              v-for="text in item.text"
-              :key="text"
-              v-html="text"
-            ></p>
+    <template v-if="store.$state.config['about-me-slide']?.content?.length">
+      <h1>
+        {{ pageTexts.aboutWebTitle || '关于本站'
+        }}<span>{{ pageTexts.aboutWebSubtitle || 'About Web' }}</span>
+      </h1>
+      <a-card
+        class="card about-web-card overflow-hidden relative my-8 blog-glass-panel"
+        data-pointer-surface="panel"
+        v-motion-fade-visible-once
+      >
+        <RepeatParallaxSlide :containerClass="'describe-card'">
+          <div v-for="item in store.$state.config['about-me-slide']?.content" :key="item.title">
+            <div class="describe-card relative card flex flex-col justify-center items-center">
+              <img class="md:w-full absolute top-0" :src="item.image" />
+              <h3 class="card-title text-center mb-8">{{ item.title }}</h3>
+              <p
+                class="w-4/5 text-center my-8"
+                v-for="text in item.text"
+                :key="text"
+                v-html="text"
+              ></p>
+            </div>
           </div>
-        </div>
-      </RepeatParallaxSlide>
-    </a-card>
-
+        </RepeatParallaxSlide>
+      </a-card>
+    </template>
     <!-- about me -->
     <h1>
       {{ pageTexts.aboutMeTitle || '关于我'
@@ -246,8 +249,8 @@ onBeforeUnmount(() => {
     </a-card>
 
     <!-- 技能 / 生涯 -->
-    <div class="flex flex-wrap">
-      <div class="w-full lg:w-1/2 pr-0 lg:pr-4 my-4">
+    <div v-if="skills.length || career.length" class="grid gap-8" :class="{ 'lg:grid-cols-2': skills.length && career.length }">
+      <div v-if="skills.length" class="min-w-0 my-4">
         <a-card
           class="w-full card overflow-hidden flex blog-glass-panel"
           data-pointer-surface="panel"
@@ -259,7 +262,7 @@ onBeforeUnmount(() => {
             class="scroll-hidden h-full w-full pb-40 my-8 flex gap-8 flex-wrap justify-start content-start flex-1 overflow-y-scroll"
           >
             <div
-              v-for="item in store.$state.config['skill-item']?.content"
+              v-for="item in skills"
               :key="item.name"
               :class="item.type == 'parting' ? 'w-full' : ''"
             >
@@ -281,7 +284,7 @@ onBeforeUnmount(() => {
           </div>
         </a-card>
       </div>
-      <div class="w-full lg:w-1/2 pl-0 lg:pl-4 my-4">
+      <div v-if="career.length" class="min-w-0 my-4">
         <a-card
           class="w-full card overflow-hidden flex blog-glass-panel"
           data-pointer-surface="panel"
@@ -295,7 +298,7 @@ onBeforeUnmount(() => {
             <a-timeline pending="加载中..." mode="alternate" reverse class="py-8">
               <a-timeline-item
                 class="timeline-item"
-                v-for="(item, index) in store.$state.config['career-line']?.content"
+                v-for="(item, index) in career"
                 :key="index"
               >
                 <template #dot>
@@ -304,7 +307,7 @@ onBeforeUnmount(() => {
                 <div
                   class="line-info mx-4 flex flex-col items-center"
                   :class="
-                    (store.$state.config['career-line']?.content?.length - index - 1) % 2 == 0
+                    (career?.length - index - 1) % 2 == 0
                       ? 'text-right'
                       : 'text-left'
                   "
@@ -336,45 +339,55 @@ onBeforeUnmount(() => {
     </a-card>
 
     <!-- 写在最后 -->
-    <h1>
-      {{ pageTexts.finalThoughtsTitle || '写在最后'
-      }}<span>{{ pageTexts.finalThoughtsSubtitle || 'Final Thoughts' }}</span>
-    </h1>
-    <a-card
-      class="card my-8 cursor-point blog-glass-panel"
-      data-pointer-surface="panel"
-      @click="
-        thoughtsIndex = getRandomIndex(
-          store.$state.config['final-thoughts']?.content,
-          thoughtsIndex,
-          true,
-        )
-      "
-      v-motion-slide-visible-top
-    >
-      <p
-        class="card-title mt-4"
-        v-for="(item, index) in store.$state.config['final-thoughts']?.content"
-        :key="index + 'thoughts'"
-        v-motion
-        :initial="{ opacity: 0, y: 10 }"
-        :visible="{
-          opacity: 1,
-          y: 0,
-          transition: {
-            duration: 300,
-          },
-        }"
-        v-show="index == thoughtsIndex"
-        v-html="item"
-      ></p>
-      <div class="small-tips text-end">{{ finalThoughtsHint }}</div>
-    </a-card>
+    <template v-if="store.$state.config['final-thoughts']?.content?.length">
+      <h1>
+        {{ pageTexts.finalThoughtsTitle || '写在最后'
+        }}<span>{{ pageTexts.finalThoughtsSubtitle || 'Final Thoughts' }}</span>
+      </h1>
+      <a-card
+        class="card my-8 cursor-point blog-glass-panel"
+        data-pointer-surface="panel"
+        @click="
+          thoughtsIndex = getRandomIndex(
+            store.$state.config['final-thoughts']?.content,
+            thoughtsIndex,
+            true,
+          )
+        "
+        v-motion-slide-visible-top
+      >
+        <p
+          class="card-title mt-4"
+          v-for="(item, index) in store.$state.config['final-thoughts']?.content"
+          :key="index + 'thoughts'"
+          v-motion
+          :initial="{ opacity: 0, y: 10 }"
+          :visible="{
+            opacity: 1,
+            y: 0,
+            transition: {
+              duration: 300,
+            },
+          }"
+          v-show="index == thoughtsIndex"
+          v-html="item"
+        ></p>
+        <div class="small-tips text-end">{{ finalThoughtsHint }}</div>
+      </a-card>
+    </template>
   </div>
 </template>
 
 <style lang="scss" scoped>
 #about-page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+
+  #cloud {
+    max-width: 100%;
+    height: auto;
+  }
+
   max-width: min(112rem, calc(100vw - 3.2rem));
   padding-top: clamp(2.4rem, 5vw, 6.4rem);
   color: $main-text-color;
@@ -472,7 +485,7 @@ onBeforeUnmount(() => {
     }
   }
 
-  h1 {
+  > h1 {
     display: flex;
     align-items: end;
     justify-content: space-between;
@@ -685,7 +698,7 @@ onBeforeUnmount(() => {
   #about-page {
     max-width: calc(100vw - 2.4rem);
 
-    h1 {
+    > h1 {
       align-items: flex-start;
       flex-direction: column;
       margin-top: 3.2rem;
