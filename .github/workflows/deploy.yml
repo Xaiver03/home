@@ -59,8 +59,8 @@ jobs:
 
       - name: Linuxdev 账号与客户端预检
         env:
-          JUMP_HOST: ${{ secrets.SSH_HOST }}
-          JUMP_PORT: ${{ secrets.SSH_PORT || 22 }}
+          JUMP_HOST: 101.34.250.109
+          JUMP_PORT: 22
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -72,7 +72,7 @@ jobs:
           chmod 600 "$key"
           jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
           test -n "$jump_line"
-          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:hGtvChHSwoJ5DLDgGL2Xb+7SPH6Giqx03iqLzeXjMO8'
           jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
           jump_key="$(printf '%s\n' "$jump_line" | awk '{print $3}')"
           printf '%s %s %s\n' ci-jump "$jump_type" "$jump_key" > "$known"
@@ -157,24 +157,30 @@ jobs:
       # hash-pinned client from the managed Linuxdev account.
       - name: Configure Linuxdev and production SSH
         env:
-          JUMP_HOST: ${{ secrets.SSH_HOST }}
-          JUMP_PORT: ${{ secrets.SSH_PORT || 22 }}
+          JUMP_HOST: 101.34.250.109
+          JUMP_PORT: 22
+          PRODUCTION_HOST: ${{ secrets.SSH_HOST }}
+          PRODUCTION_PORT: ${{ secrets.SSH_PORT || 22 }}
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           PRODUCTION_USER: ${{ secrets.SSH_USER }}
         run: |
           set -euo pipefail
-          test -n "$JUMP_HOST" -a -n "$PRODUCTION_KEY" -a -n "$PRODUCTION_USER"
+          test -n "$JUMP_HOST" -a -n "$PRODUCTION_HOST" -a -n "$PRODUCTION_KEY" -a -n "$PRODUCTION_USER"
           test -n "$PRODUCTION_KEY"
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$PRODUCTION_KEY" > "$RUNNER_TEMP/production.key"
           chmod 600 "$RUNNER_TEMP/production.key"
           jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
           test -n "$jump_line"
-          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:hGtvChHSwoJ5DLDgGL2Xb+7SPH6Giqx03iqLzeXjMO8'
           jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
           jump_key="$(printf '%s\n' "$jump_line" | awk '{print $3}')"
           printf '%s %s %s\n' ci-jump "$jump_type" "$jump_key" > "$RUNNER_TEMP/known_hosts"
           printf '%s\n' 'ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M' >> "$RUNNER_TEMP/known_hosts"
+          production_line="$(ssh-keyscan -T 10 -p "$PRODUCTION_PORT" -t ed25519 "$PRODUCTION_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
+          test -n "$production_line"
+          test "$(printf '%s\n' "$production_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          printf 'production %s %s\n' "$(printf '%s\n' "$production_line" | awk '{print $2, $3}')" >> "$RUNNER_TEMP/known_hosts"
           cat > "$HOME/.ssh/config" <<EOF
           Host ci-jump
             HostName $JUMP_HOST
@@ -196,12 +202,12 @@ jobs:
             UserKnownHostsFile $RUNNER_TEMP/known_hosts
             ProxyCommand ssh -F $HOME/.ssh/config ci-jump
           Host production
-            HostName $JUMP_HOST
+            HostName $PRODUCTION_HOST
             User $PRODUCTION_USER
-            Port $JUMP_PORT
+            Port $PRODUCTION_PORT
             IdentityFile $RUNNER_TEMP/production.key
             IdentitiesOnly yes
-            HostKeyAlias ci-jump
+            HostKeyAlias production
             StrictHostKeyChecking yes
             UserKnownHostsFile $RUNNER_TEMP/known_hosts
           EOF
