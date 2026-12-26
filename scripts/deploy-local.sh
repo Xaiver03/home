@@ -191,9 +191,9 @@ ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
    ROOT_ARCHIVE=\"\$root_incoming/$ARTIFACT_ID-$SHA256.tar.gz\";
    ROOT_MANIFEST=\"\$root_incoming/$ARTIFACT_ID.manifest.json\";
    ROOT_POLICY=\"\$root_incoming/home-policy-$POLICY_SHA256.json\";
-   test \"\$(sudo -n sha256sum \"\$ROOT_ARCHIVE\" | awk '{print \\$1}')\" = '$SHA256';
-   test \"\$(sudo -n sha256sum \"\$ROOT_MANIFEST\" | awk '{print \\$1}')\" = '$MANIFEST_SHA256';
-   test \"\$(sudo -n sha256sum \"\$ROOT_POLICY\" | awk '{print \\$1}')\" = '$POLICY_SHA256';
-   test \"\$(sudo -n sha256sum '$ATOMIC_RELEASE_RUNNER_REMOTE' | awk '{print \\$1}')\" = '$ATOMIC_RELEASE_RUNNER_SHA256';
+   test \"\$(sudo -n sha256sum \"\$ROOT_ARCHIVE\" | cut -d ' ' -f 1)\" = '$SHA256';
+   test \"\$(sudo -n sha256sum \"\$ROOT_MANIFEST\" | cut -d ' ' -f 1)\" = '$MANIFEST_SHA256';
+   test \"\$(sudo -n sha256sum \"\$ROOT_POLICY\" | cut -d ' ' -f 1)\" = '$POLICY_SHA256';
+   test \"\$(sudo -n sha256sum '$ATOMIC_RELEASE_RUNNER_REMOTE' | cut -d ' ' -f 1)\" = '$ATOMIC_RELEASE_RUNNER_SHA256';
    sudo -n python3 -I '$ATOMIC_RELEASE_RUNNER_REMOTE' apply --artifact-id '$ARTIFACT_ID' --archive \"\$ROOT_ARCHIVE\" --sha256 '$SHA256' --manifest \"\$ROOT_MANIFEST\" --policy \"\$ROOT_POLICY\" --policy-sha256 '$POLICY_SHA256'"
 echo "Home 制品已交由受管事务 receiver 应用：artifact=$ARTIFACT_ID"
