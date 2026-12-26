@@ -121,9 +121,13 @@ jobs:
           EOF
           SSH_CONFIG="$config" bash scripts/ci-bootstrap-linuxdev.sh ci-linux-dev
           ssh -F "$config" ci-linux-dev 'set -euo pipefail; export PATH="$HOME/.local/bin:$PATH"; test "$(id -un)" = xiaoli-home-build; test "$(node --version)" = v24.9.0; test "$(pnpm --version)" = 8.15.0; test -d "$HOME/.cache/xiaoli-remote-build/home"'
-          scp -F "$config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$RUNNER_TEMP/remote_build.py"
-          test "$(sha256sum "$RUNNER_TEMP/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
-          python3 "$RUNNER_TEMP/remote_build.py" --version
+          client_dir="$RUNNER_TEMP/remote-build-client"
+          install -m 700 -d "$client_dir"
+          scp -F "$config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$client_dir/remote_build.py"
+          scp -F "$config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/release_artifacts.py "$client_dir/release_artifacts.py"
+          test "$(sha256sum "$client_dir/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
+          test "$(sha256sum "$client_dir/release_artifacts.py" | awk '{print $1}')" = ea2c1cd4debdb475f6beafaf7321dfeea133835572cb6adff25768156a2f6102
+          python3 "$client_dir/remote_build.py" --version
           printf '%s\n' '{"schema_version":1,"purpose":"home-linuxdev-smoke","account":"xiaoli-home-build","node":"v24.9.0","pnpm":"8.15.0","client_sha256":"6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478","cache_root":"/home/xiaoli-home-build/.cache/xiaoli-remote-build/home"}' > "$RUNNER_TEMP/home-linuxdev-smoke.json"
       - name: 上传公开预检制品
         uses: actions/upload-artifact@v4
@@ -243,12 +247,16 @@ jobs:
       - name: 获取并校验固定发布客户端
         run: |
           set -euo pipefail
-          scp -F "$HOME/.ssh/config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$RUNNER_TEMP/remote_build.py"
-          test "$(sha256sum "$RUNNER_TEMP/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
+          client_dir="$RUNNER_TEMP/remote-build-client"
+          install -m 700 -d "$client_dir"
+          scp -F "$HOME/.ssh/config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$client_dir/remote_build.py"
+          scp -F "$HOME/.ssh/config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/release_artifacts.py "$client_dir/release_artifacts.py"
+          test "$(sha256sum "$client_dir/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
+          test "$(sha256sum "$client_dir/release_artifacts.py" | awk '{print $1}')" = ea2c1cd4debdb475f6beafaf7321dfeea133835572cb6adff25768156a2f6102
 
       - name: Prepare fixed commit on Linuxdev
         env:
-          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote-build-client/remote_build.py
           REMOTE_BUILD_HOST: linux-dev-home
         run: |
           set -euo pipefail
@@ -270,7 +278,7 @@ jobs:
 
       - name: Apply only the verified artifact
         env:
-          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote-build-client/remote_build.py
           DEPLOY_SSH_HOST: production
           DEPLOY_SSH_USER: ${{ secrets.SSH_USER }}
           DEPLOY_SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
