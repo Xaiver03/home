@@ -9,6 +9,27 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY_SITE_ID="personal-home"
 EXPECTED_REMOTE_DIR="/opt/home"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-$EXPECTED_REMOTE_DIR}"
+MODE="normal"
+ARTIFACT_DIR=""
+for arg in "$@"; do
+  case "$arg" in
+    --prepare) MODE="prepare" ;;
+    --onlyapply) MODE="onlyapply" ;;
+    --artifact-dir=*) ARTIFACT_DIR="${arg#*=}" ;;
+  esac
+done
+
+if [[ "$MODE" == "prepare" ]]; then
+  COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+  RUNNER="$ROOT_DIR/../_shared/scripts/remote_build.py"
+  PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
+  echo "==> Linuxdev 预构建 home commit=$COMMIT"
+  exec python3 "$RUNNER" build --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --host "${REMOTE_BUILD_HOST:-linux-dev-oob}"
+fi
+if [[ "$MODE" == "onlyapply" && -z "$ARTIFACT_DIR" ]]; then
+  echo "--onlyapply 必须同时提供 --artifact-dir=/path/to/verified-artifact" >&2
+  exit 2
+fi
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
 SSH_ARGS=(
   -p "$SSH_PORT"
@@ -65,16 +86,28 @@ cd "$ROOT_DIR"
 echo "==> 校验个人站部署目标"
 verify_remote_target
 
-echo "==> 构建 homepage"
-pnpm --filter homepage build
-echo "==> 构建 blog-admin"
-pnpm --filter blog-admin build:pro
-echo "==> 构建 blog-frontend"
-pnpm --filter blog-frontend build:pro
-echo "==> 检查后端测试"
-pnpm --filter blog-api test
+if [[ "$MODE" == "normal" ]]; then
+  echo "==> 构建 homepage"
+  pnpm --filter homepage build
+  echo "==> 构建 blog-admin"
+  pnpm --filter blog-admin build:pro
+  echo "==> 构建 blog-frontend"
+  pnpm --filter blog-frontend build:pro
+  echo "==> 检查后端测试"
+  pnpm --filter blog-api test
+else
+  for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
+    [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }
+  done
+  echo "==> 复用已验证 Linuxdev 制品：$ARTIFACT_DIR"
+fi
 
 echo "==> 单连接上传源码、构建产物并重启服务"
+if [[ "$MODE" == "onlyapply" ]]; then
+  COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$ARTIFACT_DIR" . \
+    | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
+      "tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build"
+else
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
   --exclude='./.git' \
   --exclude='./.env' \
@@ -92,5 +125,6 @@ COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
   -C "$ROOT_DIR" . \
   | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
     "mkdir -p '$REMOTE_DIR' && tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build"
+fi
 
 echo "本地上传部署完成。"
