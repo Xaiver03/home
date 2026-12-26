@@ -139,52 +139,52 @@ jobs:
           if-no-files-found: error
 
   test:
-    name: Run Tests
+    name: 运行测试
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: 检出仓库
         uses: actions/checkout@v7
 
-      - name: Install pnpm
+      - name: 安装 pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 8.15.0
 
-      - name: Install Node.js
+      - name: 安装 Node.js
         uses: actions/setup-node@v6
         with:
           node-version: "20"
           cache: "pnpm"
 
-      - name: Create .env from example
+      - name: 从示例生成 .env
         run: |
           if [ ! -f .env ]; then
             cp .env.example .env
           fi
           cp .env.example apps/homepage/.env
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
-      - name: Run all tests
+      - name: 运行全部测试
         run: pnpm test
 
   deploy:
-    name: Prepare on Linuxdev and apply verified artifact
+    name: Linuxdev 预构建并应用已验证制品
     if: ${{ inputs.operation != 'preflight' }}
     runs-on: ubuntu-latest
     needs: test
 
     steps:
-      - name: Check out release commit
+      - name: 检出发布提交
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
       # remote_build.py remains a single shared source; fetch the installed,
       # hash-pinned client from the managed Linuxdev account.
-      - name: Configure Linuxdev and production SSH
+      - name: 配置 Linuxdev 与生产 SSH
         env:
           JUMP_HOST: 101.34.250.109
           JUMP_PORT: 22
@@ -254,7 +254,7 @@ jobs:
           test "$(sha256sum "$client_dir/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
           test "$(sha256sum "$client_dir/release_artifacts.py" | awk '{print $1}')" = ea2c1cd4debdb475f6beafaf7321dfeea133835572cb6adff25768156a2f6102
 
-      - name: Prepare fixed commit on Linuxdev
+      - name: Linuxdev 预构建固定提交
         env:
           REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote-build-client/remote_build.py
           REMOTE_BUILD_HOST: linux-dev-home
@@ -276,7 +276,7 @@ jobs:
               raise SystemExit("remote_build 未返回绑定当前提交的 artifact_dir")
           PY
 
-      - name: Apply only the verified artifact
+      - name: 仅应用已验证制品
         env:
           REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote-build-client/remote_build.py
           DEPLOY_SSH_HOST: production
