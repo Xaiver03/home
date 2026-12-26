@@ -18,7 +18,7 @@
     "apps/blog-frontend",
     "packages"
   ],
-  "build": "npx --yes pnpm@8.15.0 install --frozen-lockfile && npx --yes pnpm@8.15.0 --filter homepage build && npx --yes pnpm@8.15.0 --filter blog-admin build:pro && npx --yes pnpm@8.15.0 --filter blog-frontend build",
+  "build": "npx --yes pnpm@8.15.0 install --frozen-lockfile --force && npx --yes pnpm@8.15.0 --filter homepage build && npx --yes pnpm@8.15.0 --filter blog-admin build:pro && npx --yes pnpm@8.15.0 --filter blog-frontend build",
   "outputs": [
     "apps/homepage/dist",
     "apps/blog-admin/dist",
