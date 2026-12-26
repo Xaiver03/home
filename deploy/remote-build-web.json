@@ -24,6 +24,7 @@
     "apps/blog-admin/dist",
     "apps/blog-frontend/.output"
   ],
+  "toolchain": {"node": "24.9.0", "pnpm": "8.15.0", "platform": "linux-x64"},
   "cache_env": {
     "PNPM_HOME": "/home/xaiver/.cache/pnpm",
     "npm_config_cache": "/home/xaiver/.cache/npm"
