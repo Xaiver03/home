@@ -70,10 +70,13 @@ jobs:
           config="$RUNNER_TEMP/ssh_config"
           printf '%s\n' "$PRODUCTION_KEY" > "$key"
           chmod 600 "$key"
-          cat > "$known" <<'EOF'
-          ci-jump ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJnuy883LKlOwggqiWHMH+do323zjyvULBf4YIn5qTS3
-          ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M
-          EOF
+          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk 'NF >= 3 {print; exit}')"
+          test -n "$jump_line"
+          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
+          jump_key="$(printf '%s\n' "$jump_line" | awk '{print $3}')"
+          printf '%s %s %s\n' ci-jump "$jump_type" "$jump_key" > "$known"
+          printf '%s\n' 'ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M' >> "$known"
           cat > "$config" <<EOF
           Host ci-jump
             HostName $JUMP_HOST
@@ -165,10 +168,13 @@ jobs:
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$PRODUCTION_KEY" > "$RUNNER_TEMP/production.key"
           chmod 600 "$RUNNER_TEMP/production.key"
-          cat > "$RUNNER_TEMP/known_hosts" <<'EOF'
-          ci-jump ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJnuy883LKlOwggqiWHMH+do323zjyvULBf4YIn5qTS3
-          ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M
-          EOF
+          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk 'NF >= 3 {print; exit}')"
+          test -n "$jump_line"
+          test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
+          jump_key="$(printf '%s\n' "$jump_line" | awk '{print $3}')"
+          printf '%s %s %s\n' ci-jump "$jump_type" "$jump_key" > "$RUNNER_TEMP/known_hosts"
+          printf '%s\n' 'ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M' >> "$RUNNER_TEMP/known_hosts"
           cat > "$HOME/.ssh/config" <<EOF
           Host ci-jump
             HostName $JUMP_HOST
