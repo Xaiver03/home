@@ -18,9 +18,14 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.match(localDeploy, /ATOMIC_RELEASE_RUNNER_SHA256/);
   assert.match(localDeploy, /atomic-release-policy\.json/);
   assert.match(localDeploy, /RELEASE_DIR="\/var\/lib\/xiaoli-releases\/home"/);
-  assert.match(localDeploy, /REMOTE_ARCHIVE="\$RELEASE_DIR\/incoming\//);
-  assert.match(localDeploy, /REMOTE_MANIFEST="\$RELEASE_DIR\/incoming\//);
-  assert.match(localDeploy, /REMOTE_POLICY="\$RELEASE_DIR\/incoming\//);
+  assert.match(localDeploy, /UPLOAD_DIR="\/home\/ubuntu\/\.cache\/xiaoli-releases\/home\/incoming"/);
+  assert.match(localDeploy, /REMOTE_ARCHIVE="\$UPLOAD_DIR\//);
+  assert.match(localDeploy, /REMOTE_MANIFEST="\$UPLOAD_DIR\//);
+  assert.match(localDeploy, /REMOTE_POLICY="\$UPLOAD_DIR\//);
+  assert.match(localDeploy, /validate_sync_transport\(\)/);
+  assert.match(localDeploy, /DEPLOY_SSH_USER" == ubuntu/);
+  assert.match(localDeploy, /sudo -n install -o root -g root -m 600/);
+  assert.match(localDeploy, /root_incoming/);
   assert.match(localDeploy, /--recipe-commit/);
   assert.match(localDeploy, /COPYFILE_DISABLE=1 tar/);
   assert.match(localDeploy, /--no-xattrs/);

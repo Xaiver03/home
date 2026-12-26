@@ -2,8 +2,9 @@
 set -euo pipefail
 
 # 本地构建并上传部署。
-# 使用前设置：DEPLOY_SSH_HOST、DEPLOY_SSH_USER、DEPLOY_SSH_PORT（可选）、
-# DEPLOY_SSH_KEY（可选）。个人站部署目录固定为 /opt/home，不允许覆盖。
+# 使用前设置：DEPLOY_SSH_HOST（必须是已有 SSH alias）、DEPLOY_SSH_USER。
+# 同步工具只接受 alias，不能传递 DEPLOY_SSH_PORT/DEPLOY_SSH_KEY；若设置则拒绝，
+# 并校验 alias 的生效 user/port 与 apply 连接完全一致。个人站部署目录固定为 /opt/home。
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY_SITE_ID="personal-home"
@@ -89,6 +90,20 @@ if [[ -n "${DEPLOY_SSH_KEY:-}" ]]; then
   SSH_ARGS+=(-i "$DEPLOY_SSH_KEY")
 fi
 
+validate_sync_transport() {
+  if [[ -n "${DEPLOY_SSH_PORT:-}" || -n "${DEPLOY_SSH_KEY:-}" ]]; then
+    echo "拒绝：release_artifacts.sync 只接受 SSH alias，不能静默忽略 DEPLOY_SSH_PORT/DEPLOY_SSH_KEY。" >&2
+    exit 1
+  fi
+  local configured_user configured_port
+  configured_user="$(ssh -G "$DEPLOY_SSH_HOST" 2>/dev/null | awk '$1 == "user" { print $2; exit }')"
+  configured_port="$(ssh -G "$DEPLOY_SSH_HOST" 2>/dev/null | awk '$1 == "port" { print $2; exit }')"
+  [[ "$DEPLOY_SSH_USER" == ubuntu && "$configured_user" == "$DEPLOY_SSH_USER" && "$configured_port" == "$SSH_PORT" ]] || {
+    echo "拒绝：sync 必须使用生效为 ubuntu/22 的同一受管 SSH alias。" >&2
+    exit 1
+  }
+}
+
 verify_remote_target() {
   ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
     bash -s -- "$REMOTE_DIR" "$DEPLOY_SITE_ID" <<'REMOTE_CHECK'
@@ -118,6 +133,7 @@ REMOTE_CHECK
 
 cd "$ROOT_DIR"
 
+validate_sync_transport
 echo "==> 校验个人站部署目标"
 verify_remote_target
 
@@ -142,17 +158,42 @@ COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-d
 RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
 MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
 RELEASE_DIR="/var/lib/xiaoli-releases/home"
+UPLOAD_DIR="/home/ubuntu/.cache/xiaoli-releases/home/incoming"
 ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/home-release.XXXXXX.tar.gz")"
 trap 'unlink "$ARCHIVE" 2>/dev/null || true' EXIT
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$ARCHIVE" -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output
 SHA256="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
 ARTIFACT_ID="$(basename "$ARTIFACT_DIR")"
-REMOTE_ARCHIVE="$RELEASE_DIR/incoming/$ARTIFACT_ID-$SHA256.tar.gz"
-REMOTE_MANIFEST="$RELEASE_DIR/incoming/$ARTIFACT_ID.manifest.json"
-REMOTE_POLICY="$RELEASE_DIR/incoming/home-policy-$POLICY_SHA256.json"
+REMOTE_ARCHIVE="$UPLOAD_DIR/$ARTIFACT_ID-$SHA256.tar.gz"
+REMOTE_MANIFEST="$UPLOAD_DIR/$ARTIFACT_ID.manifest.json"
+REMOTE_POLICY="$UPLOAD_DIR/home-policy-$POLICY_SHA256.json"
+MANIFEST_SHA256="$(shasum -a 256 "$MANIFEST" | awk '{print $1}')"
 python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$ARCHIVE" --destination "$REMOTE_ARCHIVE" --sha256 "$SHA256"
-python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$MANIFEST" --destination "$REMOTE_MANIFEST" --sha256 "$(shasum -a 256 "$MANIFEST" | awk '{print $1}')"
+python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$MANIFEST" --destination "$REMOTE_MANIFEST" --sha256 "$MANIFEST_SHA256"
 python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$POLICY" --destination "$REMOTE_POLICY" --sha256 "$POLICY_SHA256"
 ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-  "set -euo pipefail; test \"\$(sudo -n sha256sum '$ATOMIC_RELEASE_RUNNER_REMOTE' | awk '{print \$1}')\" = '$ATOMIC_RELEASE_RUNNER_SHA256'; sudo -n python3 -I '$ATOMIC_RELEASE_RUNNER_REMOTE' apply --artifact-id '$ARTIFACT_ID' --archive '$REMOTE_ARCHIVE' --sha256 '$SHA256' --manifest '$REMOTE_MANIFEST' --policy '$REMOTE_POLICY' --policy-sha256 '$POLICY_SHA256'"
+  "set -euo pipefail;
+   root_parent=/var/lib/xiaoli-releases;
+   root_dir='$RELEASE_DIR'; root_incoming=\"\$root_dir/incoming\";
+   for item in \"\$root_parent\" \"\$root_dir\" \"\$root_incoming\"; do
+     if [[ -L \"\$item\" || ( -e \"\$item\" && ! -d \"\$item\" ) ]]; then exit 1; fi;
+     if [[ ! -e \"\$item\" ]]; then
+       mode=700; [[ \"\$item\" == \"\$root_parent\" ]] && mode=755;
+       sudo -n install -d -o root -g root -m \"\$mode\" \"\$item\";
+     fi;
+   done;
+   test \"\$(sudo -n stat -c '%u:%g:%a' \"\$root_parent\")\" = 0:0:755;
+   test \"\$(sudo -n stat -c '%u:%g:%a' \"\$root_dir\")\" = 0:0:700;
+   test \"\$(sudo -n stat -c '%u:%g:%a' \"\$root_incoming\")\" = 0:0:700;
+   sudo -n install -o root -g root -m 600 '$REMOTE_ARCHIVE' \"\$root_incoming/$ARTIFACT_ID-$SHA256.tar.gz\";
+   sudo -n install -o root -g root -m 600 '$REMOTE_MANIFEST' \"\$root_incoming/$ARTIFACT_ID.manifest.json\";
+   sudo -n install -o root -g root -m 600 '$REMOTE_POLICY' \"\$root_incoming/home-policy-$POLICY_SHA256.json\";
+   ROOT_ARCHIVE=\"\$root_incoming/$ARTIFACT_ID-$SHA256.tar.gz\";
+   ROOT_MANIFEST=\"\$root_incoming/$ARTIFACT_ID.manifest.json\";
+   ROOT_POLICY=\"\$root_incoming/home-policy-$POLICY_SHA256.json\";
+   test \"\$(sudo -n sha256sum \"\$ROOT_ARCHIVE\" | awk '{print \\$1}')\" = '$SHA256';
+   test \"\$(sudo -n sha256sum \"\$ROOT_MANIFEST\" | awk '{print \\$1}')\" = '$MANIFEST_SHA256';
+   test \"\$(sudo -n sha256sum \"\$ROOT_POLICY\" | awk '{print \\$1}')\" = '$POLICY_SHA256';
+   test \"\$(sudo -n sha256sum '$ATOMIC_RELEASE_RUNNER_REMOTE' | awk '{print \\$1}')\" = '$ATOMIC_RELEASE_RUNNER_SHA256';
+   sudo -n python3 -I '$ATOMIC_RELEASE_RUNNER_REMOTE' apply --artifact-id '$ARTIFACT_ID' --archive \"\$ROOT_ARCHIVE\" --sha256 '$SHA256' --manifest \"\$ROOT_MANIFEST\" --policy \"\$ROOT_POLICY\" --policy-sha256 '$POLICY_SHA256'"
 echo "Home 制品已交由受管事务 receiver 应用：artifact=$ARTIFACT_ID"
