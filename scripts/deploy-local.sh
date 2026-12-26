@@ -30,6 +30,10 @@ if [[ "$MODE" == "onlyapply" && -z "$ARTIFACT_DIR" ]]; then
   echo "--onlyapply 必须同时提供 --artifact-dir=/path/to/verified-artifact" >&2
   exit 2
 fi
+if [[ "$MODE" == "onlyapply" && ! "$ARTIFACT_DIR" =~ /\.remote-build-artifacts/home-web/[0-9a-f]{64}$ ]]; then
+  echo "拒绝：--artifact-dir 必须是 remote_build.py 生成的 home-web 隔离目录" >&2
+  exit 1
+fi
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
 SSH_ARGS=(
   -p "$SSH_PORT"
@@ -99,12 +103,15 @@ else
   for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
     [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }
   done
+  while IFS= read -r -d '' path; do
+    [[ -L "$path" ]] && { echo "拒绝：制品包含软链接：$path" >&2; exit 1; }
+  done < <(find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l -print0)
   echo "==> 复用已验证 Linuxdev 制品：$ARTIFACT_DIR"
 fi
 
 echo "==> 单连接上传源码、构建产物并重启服务"
 if [[ "$MODE" == "onlyapply" ]]; then
-  COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$ARTIFACT_DIR" . \
+  COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output \
     | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
       "tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build"
 else
