@@ -1,0 +1,31 @@
+{
+  "name": "home-web",
+  "inputs": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "apps/homepage",
+    "apps/blog-admin",
+    "apps/blog-frontend",
+    "packages"
+  ],
+  "archive": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "apps/homepage",
+    "apps/blog-admin",
+    "apps/blog-frontend",
+    "packages"
+  ],
+  "build": "npx --yes pnpm@10.15.0 install --frozen-lockfile && npx --yes pnpm@10.15.0 --filter homepage build && npx --yes pnpm@10.15.0 --filter blog-admin build:pro && npx --yes pnpm@10.15.0 --filter blog-frontend build",
+  "outputs": [
+    "apps/homepage/dist",
+    "apps/blog-admin/dist",
+    "apps/blog-frontend/.output"
+  ],
+  "cache_env": {
+    "PNPM_HOME": "/home/xaiver/.cache/pnpm",
+    "npm_config_cache": "/home/xaiver/.cache/npm"
+  }
+}
