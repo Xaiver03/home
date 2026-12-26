@@ -26,8 +26,8 @@
   ],
   "toolchain": {"node": "24.9.0", "pnpm": "8.15.0", "platform": "linux-x64"},
   "cache_env": {
-    "PNPM_HOME": "/home/xaiver/.cache/pnpm",
-    "npm_config_cache": "/home/xaiver/.cache/npm",
+    "PNPM_HOME": "/home/xiaoli-home-build/.cache/xiaoli-remote-build/home/pnpm",
+    "npm_config_cache": "/home/xiaoli-home-build/.cache/xiaoli-remote-build/home/npm",
     "VITE_SITE_NAME": "邓湘雷の主页",
     "VITE_SITE_AUTHOR": "Xaiver/灯下灯",
     "VITE_SITE_KEYWORDS": "邓湘雷,个人主页",
@@ -39,6 +39,7 @@
     "NUXT_PUBLIC_STORAGE_URL": "/uploads",
     "NUXT_PUBLIC_BASE_URL": "https://xaiverdeng.site",
     "NUXT_PUBLIC_SITE_NAME": "邓湘雷の博客",
-    "NUXT_PUBLIC_SITE_DESC": "邓湘雷的个人博客，分享技术、生活与思考"
+    "NUXT_PUBLIC_SITE_DESC": "邓湘雷的个人博客，分享技术、生活与思考",
+    "XDG_CACHE_HOME": "/home/xiaoli-home-build/.cache/xiaoli-remote-build/home"
   }
 }

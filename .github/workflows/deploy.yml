@@ -56,11 +56,54 @@ jobs:
           test "$(grep -c '^ssh-' "$out")" = 0
           test "$(grep -c 'PRIVATE\|BEGIN OPENSSH' "$out")" = 0
           chmod 644 "$out"
+
+      - name: Linuxdev 账号与客户端预检
+        env:
+          JUMP_HOST: ${{ secrets.SSH_HOST }}
+          JUMP_PORT: ${{ secrets.SSH_PORT || 22 }}
+          PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$JUMP_HOST" -a -n "$PRODUCTION_KEY"
+          key="$RUNNER_TEMP/production.key"
+          known="$RUNNER_TEMP/known_hosts"
+          config="$RUNNER_TEMP/ssh_config"
+          printf '%s\n' "$PRODUCTION_KEY" > "$key"
+          chmod 600 "$key"
+          cat > "$known" <<'EOF'
+          ci-jump ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJnuy883LKlOwggqiWHMH+do323zjyvULBf4YIn5qTS3
+          ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M
+          EOF
+          cat > "$config" <<EOF
+          Host ci-jump
+            HostName $JUMP_HOST
+            User root
+            Port $JUMP_PORT
+            IdentityFile $key
+            IdentitiesOnly yes
+            HostKeyAlias ci-jump
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $known
+          Host ci-linux-dev
+            HostName 127.0.0.1
+            User xiaoli-home-build
+            Port 18098
+            IdentityFile $key
+            IdentitiesOnly yes
+            HostKeyAlias ci-linux-dev
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $known
+            ProxyCommand ssh -F $config ci-jump
+          EOF
+          ssh -F "$config" ci-linux-dev 'set -euo pipefail; test "$(id -un)" = xiaoli-home-build; test "$(node --version)" = v24.9.0; test "$(pnpm --version)" = 8.15.0; test -d "$HOME/.cache/xiaoli-remote-build/home"; test "$(sha256sum /opt/xiaoli/shared-clients/9f7aede996d6caffaa6523e1d6358a7c17ad7d95/scripts/remote_build.py | awk "{print \\$1}")" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478; python3 /opt/xiaoli/shared-clients/9f7aede996d6caffaa6523e1d6358a7c17ad7d95/scripts/remote_build.py --version'
+          printf '%s\n' '{"schema_version":1,"purpose":"home-linuxdev-smoke","account":"xiaoli-home-build","node":"v24.9.0","pnpm":"8.15.0","client_sha256":"6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478","cache_root":"/home/xiaoli-home-build/.cache/xiaoli-remote-build/home"}' > "$RUNNER_TEMP/home-linuxdev-smoke.json"
       - name: 上传公开预检制品
         uses: actions/upload-artifact@v4
         with:
           name: home-production-ssh-preflight-${{ github.run_id }}
-          path: ${{ runner.temp }}/home-production-ssh-preflight.json
+          path: |
+            ${{ runner.temp }}/home-production-ssh-preflight.json
+            ${{ runner.temp }}/home-linuxdev-smoke.json
           if-no-files-found: error
 
   test:
@@ -107,43 +150,66 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      # remote_build.py remains a single shared source. Pin the helper checkout so
-      # the cache key and artifact receipt cannot silently change with main.
-      - name: Check out pinned release helper
-        uses: actions/checkout@v7
-        with:
-          repository: Xiaoli-intelligence/_shared
-          ref: bfb4ff0c1bb0f762675d8288b7f535c0f68c4f70
-          path: .release-shared
-
+      # remote_build.py remains a single shared source; fetch the installed,
+      # hash-pinned client from the managed Linuxdev account.
       - name: Configure Linuxdev and production SSH
         env:
-          LINUXDEV_KEY: ${{ secrets.LINUXDEV_SSH_PRIVATE_KEY }}
-          LINUXDEV_HOST: ${{ secrets.LINUXDEV_SSH_HOST }}
-          LINUXDEV_USER: ${{ secrets.LINUXDEV_SSH_USER }}
-          LINUXDEV_PORT: ${{ secrets.LINUXDEV_SSH_PORT || 22 }}
+          JUMP_HOST: ${{ secrets.SSH_HOST }}
+          JUMP_PORT: ${{ secrets.SSH_PORT || 22 }}
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          PRODUCTION_USER: ${{ secrets.SSH_USER }}
         run: |
           set -euo pipefail
-          test -n "$LINUXDEV_HOST" -a -n "$LINUXDEV_USER" -a -n "$LINUXDEV_KEY"
+          test -n "$JUMP_HOST" -a -n "$PRODUCTION_KEY" -a -n "$PRODUCTION_USER"
           test -n "$PRODUCTION_KEY"
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\n' "$LINUXDEV_KEY" > "$RUNNER_TEMP/linuxdev.key"
           printf '%s\n' "$PRODUCTION_KEY" > "$RUNNER_TEMP/production.key"
-          chmod 600 "$RUNNER_TEMP/linuxdev.key" "$RUNNER_TEMP/production.key"
-          cat > "$HOME/.ssh/config" <<EOF
-          Host linux-dev-oob
-            HostName $LINUXDEV_HOST
-            User $LINUXDEV_USER
-            Port $LINUXDEV_PORT
-            IdentityFile $RUNNER_TEMP/linuxdev.key
-            StrictHostKeyChecking accept-new
+          chmod 600 "$RUNNER_TEMP/production.key"
+          cat > "$RUNNER_TEMP/known_hosts" <<'EOF'
+          ci-jump ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJnuy883LKlOwggqiWHMH+do323zjyvULBf4YIn5qTS3
+          ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M
           EOF
+          cat > "$HOME/.ssh/config" <<EOF
+          Host ci-jump
+            HostName $JUMP_HOST
+            User root
+            Port $JUMP_PORT
+            IdentityFile $RUNNER_TEMP/production.key
+            IdentitiesOnly yes
+            HostKeyAlias ci-jump
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $RUNNER_TEMP/known_hosts
+          Host linux-dev-home
+            HostName 127.0.0.1
+            User xiaoli-home-build
+            Port 18098
+            IdentityFile $RUNNER_TEMP/production.key
+            IdentitiesOnly yes
+            HostKeyAlias ci-linux-dev
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $RUNNER_TEMP/known_hosts
+            ProxyCommand ssh -F $HOME/.ssh/config ci-jump
+          Host production
+            HostName $JUMP_HOST
+            User $PRODUCTION_USER
+            Port $JUMP_PORT
+            IdentityFile $RUNNER_TEMP/production.key
+            IdentitiesOnly yes
+            HostKeyAlias ci-jump
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $RUNNER_TEMP/known_hosts
+          EOF
+
+      - name: 获取固定 Linuxdev 客户端
+        run: |
+          set -euo pipefail
+          scp -F "$HOME/.ssh/config" linux-dev-home:/opt/xiaoli/shared-clients/9f7aede996d6caffaa6523e1d6358a7c17ad7d95/scripts/remote_build.py "$RUNNER_TEMP/remote_build.py"
+          test "$(sha256sum "$RUNNER_TEMP/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
 
       - name: Prepare fixed commit on Linuxdev
         env:
-          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
-          REMOTE_BUILD_HOST: linux-dev-oob
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
+          REMOTE_BUILD_HOST: linux-dev-home
         run: |
           set -euo pipefail
           bash scripts/deploy-local.sh --prepare --commit "$GITHUB_SHA" | tee "$RUNNER_TEMP/home-remote-build.log"
@@ -164,8 +230,8 @@ jobs:
 
       - name: Apply only the verified artifact
         env:
-          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
-          DEPLOY_SSH_HOST: ${{ secrets.SSH_HOST }}
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
+          DEPLOY_SSH_HOST: production
           DEPLOY_SSH_USER: ${{ secrets.SSH_USER }}
           DEPLOY_SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
           DEPLOY_SSH_KEY: ${{ runner.temp }}/production.key
