@@ -11,17 +11,20 @@ EXPECTED_REMOTE_DIR="/opt/home"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-$EXPECTED_REMOTE_DIR}"
 MODE="normal"
 ARTIFACT_DIR=""
+RELEASE_COMMIT=""
 for arg in "$@"; do
   case "$arg" in
     --prepare) MODE="prepare" ;;
     --onlyapply) MODE="onlyapply" ;;
     --artifact-dir=*) ARTIFACT_DIR="${arg#*=}" ;;
+    --commit=*) RELEASE_COMMIT="${arg#*=}" ;;
   esac
 done
 
 if [[ "$MODE" == "prepare" ]]; then
-  COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
-  RUNNER="$ROOT_DIR/../_shared/scripts/remote_build.py"
+  COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT_DIR" rev-parse HEAD)}"
+  COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
+  RUNNER="$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py"
   PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
   echo "==> Linuxdev 预构建 home commit=$COMMIT"
   exec python3 "$RUNNER" build --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --host "${REMOTE_BUILD_HOST:-linux-dev-oob}"
@@ -33,6 +36,19 @@ fi
 if [[ "$MODE" == "onlyapply" && ! "$ARTIFACT_DIR" =~ /\.remote-build-artifacts/home-web/[0-9a-f]{64}$ ]]; then
   echo "拒绝：--artifact-dir 必须是 remote_build.py 生成的 home-web 隔离目录" >&2
   exit 1
+fi
+if [[ "$MODE" == "onlyapply" ]]; then
+  COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT_DIR" rev-parse HEAD)}"
+  if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "拒绝：--onlyapply 必须绑定完整 40 位提交（--commit=...）。" >&2
+    exit 1
+  fi
+  COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
+  RUNNER="$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py"
+  PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
+  MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
+  python3 "$RUNNER" verify-artifact --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" \
+    --artifact-dir "$ARTIFACT_DIR" --manifest "$MANIFEST" >/dev/null
 fi
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
 SSH_ARGS=(
@@ -113,7 +129,7 @@ echo "==> 单连接上传源码、构建产物并重启服务"
 if [[ "$MODE" == "onlyapply" ]]; then
   COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output \
     | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-      "tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build"
+      "tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build --artifact-only"
 else
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
   --exclude='./.git' \
@@ -131,7 +147,7 @@ COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
   --exclude='*/database*.db' \
   -C "$ROOT_DIR" . \
   | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-    "mkdir -p '$REMOTE_DIR' && tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build"
+    "mkdir -p '$REMOTE_DIR' && tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build --artifact-only"
 fi
 
 echo "本地上传部署完成。"

@@ -61,9 +61,11 @@ sync_admin_dist() {
 
 # 解析参数
 SKIP_BUILD=false
+ARTIFACT_ONLY=false
 for arg in "$@"; do
   case $arg in
     --skip-build) SKIP_BUILD=true ;;
+    --artifact-only) ARTIFACT_ONLY=true ;;
   esac
 done
 
@@ -72,6 +74,9 @@ log "========== CI/CD 自动部署开始 =========="
 
 if [ "$SKIP_BUILD" = true ]; then
   log "跳过 Git 同步和构建步骤 (--skip-build，使用本地上传的文件)"
+  if [ "$ARTIFACT_ONLY" = true ]; then
+    log "制品复用模式：不安装或更新任何运行依赖"
+  fi
   sync_admin_dist
 else
   # ---- Step 1: 拉取最新代码 ----
@@ -192,7 +197,11 @@ fi
 # ask-api (/ask 问答后端：WeKnora 检索 + 生成)
 # 依赖与配置都在 apps/ask-api，.env 不入库，由服务器本地维护。
 if [ -f "$REPO_DIR/apps/ask-api/.env" ]; then
-  ( cd "$REPO_DIR/apps/ask-api" && npm install --omit=dev --no-audit --no-fund 2>&1 | tail -3 )
+  if [ "$ARTIFACT_ONLY" = true ]; then
+    log "制品复用模式：保留 ask-api 现有运行依赖，不执行 npm install"
+  else
+    ( cd "$REPO_DIR/apps/ask-api" && npm install --omit=dev --no-audit --no-fund 2>&1 | tail -3 )
+  fi
   if pm2 list | grep -q "ask-api"; then
     pm2 restart ask-api --update-env 2>&1 | tail -3
   else

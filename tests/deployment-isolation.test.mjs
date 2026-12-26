@@ -26,6 +26,8 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   const fetchIndex = serverDeploy.indexOf('git fetch origin --quiet');
   assert.ok(skipBuildIndex >= 0 && skipBuildIndex < fetchIndex, '本地上传模式必须在 Git 拉取前直接进入跳过分支');
   assert.match(serverDeploy, /跳过 Git 同步和构建步骤/);
+  assert.match(serverDeploy, /制品复用模式：不安装或更新任何运行依赖/);
+  assert.match(serverDeploy, /制品复用模式：保留 ask-api 现有运行依赖，不执行 npm install/);
   assert.match(serverDeploy, /caddy-edge\.service/);
   assert.match(serverDeploy, /caddy-edge validate --config \/etc\/caddy\/Caddyfile --adapter caddyfile/);
   assert.match(serverDeploy, /systemctl reload caddy-edge\.service/);
