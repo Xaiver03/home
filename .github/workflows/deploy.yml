@@ -2,12 +2,6 @@ name: CD Deploy
 
 on:
   workflow_dispatch:
-    inputs:
-      skip_build:
-        description: '跳过服务器端构建步骤 (仅重启服务)'
-        type: boolean
-        default: false
-        required: false
 
 jobs:
   test:
@@ -43,25 +37,79 @@ jobs:
         run: pnpm test
 
   deploy:
-    name: Deploy to Server
+    name: Prepare on Linuxdev and apply verified artifact
     runs-on: ubuntu-latest
     needs: test
 
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
+      - name: Check out release commit
+        uses: actions/checkout@v7
         with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          timeout: 60s
-          command_timeout: 30m
-          script: |
-            set -e
-            cd /opt/home
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.skip_build }}" = "true" ]; then
-              bash deploy.sh --skip-build
-            else
-              bash deploy.sh
-            fi
+          ref: ${{ github.sha }}
+
+      # remote_build.py remains a single shared source. Pin the helper checkout so
+      # the cache key and artifact receipt cannot silently change with main.
+      - name: Check out pinned release helper
+        uses: actions/checkout@v7
+        with:
+          repository: Xiaoli-intelligence/_shared
+          ref: bfb4ff0c1bb0f762675d8288b7f535c0f68c4f70
+          path: .release-shared
+
+      - name: Configure Linuxdev and production SSH
+        env:
+          LINUXDEV_KEY: ${{ secrets.LINUXDEV_SSH_PRIVATE_KEY }}
+          LINUXDEV_HOST: ${{ secrets.LINUXDEV_SSH_HOST }}
+          LINUXDEV_USER: ${{ secrets.LINUXDEV_SSH_USER }}
+          LINUXDEV_PORT: ${{ secrets.LINUXDEV_SSH_PORT || 22 }}
+          PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$LINUXDEV_HOST" -a -n "$LINUXDEV_USER" -a -n "$LINUXDEV_KEY"
+          test -n "$PRODUCTION_KEY"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$LINUXDEV_KEY" > "$RUNNER_TEMP/linuxdev.key"
+          printf '%s\n' "$PRODUCTION_KEY" > "$RUNNER_TEMP/production.key"
+          chmod 600 "$RUNNER_TEMP/linuxdev.key" "$RUNNER_TEMP/production.key"
+          cat > "$HOME/.ssh/config" <<EOF
+          Host linux-dev-oob
+            HostName $LINUXDEV_HOST
+            User $LINUXDEV_USER
+            Port $LINUXDEV_PORT
+            IdentityFile $RUNNER_TEMP/linuxdev.key
+            StrictHostKeyChecking accept-new
+          EOF
+
+      - name: Prepare fixed commit on Linuxdev
+        env:
+          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
+          REMOTE_BUILD_HOST: linux-dev-oob
+        run: |
+          set -euo pipefail
+          bash scripts/deploy-local.sh --prepare --commit "$GITHUB_SHA" | tee "$RUNNER_TEMP/home-remote-build.log"
+          python3 - "$RUNNER_TEMP/home-remote-build.log" <<'PY' >> "$GITHUB_ENV"
+          import json, pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
+          for line in reversed(lines):
+              try:
+                  receipt = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              if receipt.get("artifact_dir") and receipt.get("commit") == "${{ github.sha }}":
+                  print("HOME_ARTIFACT_DIR=" + receipt["artifact_dir"])
+                  break
+          else:
+              raise SystemExit("remote_build 未返回绑定当前提交的 artifact_dir")
+          PY
+
+      - name: Apply only the verified artifact
+        env:
+          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
+          DEPLOY_SSH_HOST: ${{ secrets.SSH_HOST }}
+          DEPLOY_SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+          DEPLOY_SSH_KEY: ${{ runner.temp }}/production.key
+        run: |
+          set -euo pipefail
+          test -n "${HOME_ARTIFACT_DIR:-}"
+          bash scripts/deploy-local.sh --onlyapply --commit "$GITHUB_SHA" --artifact-dir="$HOME_ARTIFACT_DIR"

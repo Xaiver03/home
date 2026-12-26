@@ -24,7 +24,7 @@ done
 if [[ "$MODE" == "prepare" ]]; then
   COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT_DIR" rev-parse HEAD)}"
   COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
-  RUNNER="$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py"
+  RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
   PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
   echo "==> Linuxdev 预构建 home commit=$COMMIT"
   exec python3 "$RUNNER" build --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --host "${REMOTE_BUILD_HOST:-linux-dev-oob}"
@@ -44,7 +44,7 @@ if [[ "$MODE" == "onlyapply" ]]; then
     exit 1
   fi
   COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
-  RUNNER="$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py"
+  RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
   PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
   MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
   python3 "$RUNNER" verify-artifact --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" \

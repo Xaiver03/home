@@ -35,7 +35,10 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.doesNotMatch(serverDeploy, /\/opt\/x-creative-team/);
   assert.match(wrapper, /scripts\/deploy\.sh/);
 
-  assert.match(workflow, /cd \/opt\/home/);
+  assert.match(workflow, /scripts\/deploy-local\.sh --prepare/);
+  assert.match(workflow, /scripts\/deploy-local\.sh --onlyapply/);
+  assert.match(workflow, /LINUXDEV_SSH_PRIVATE_KEY/);
+  assert.doesNotMatch(workflow, /bash deploy\.sh(?! --skip-build --artifact-only)/);
   assert.doesNotMatch(workflow, /\/opt\/x-creative-team/);
 });
 
