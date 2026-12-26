@@ -18,7 +18,7 @@
     "apps/blog-frontend",
     "packages"
   ],
-  "build": "test \"$(node --version)\" = v24.9.0 && test \"$(uname -m)\" = x86_64 && npx --yes pnpm@8.15.0 install --frozen-lockfile --force && npx --yes pnpm@8.15.0 --workspace-concurrency=2 --filter homepage build && npx --yes pnpm@8.15.0 --workspace-concurrency=2 --filter blog-admin build:pro && npx --yes pnpm@8.15.0 --workspace-concurrency=1 --filter blog-frontend build:pro",
+  "build": "test \"$(node --version)\" = v24.9.0 && test \"$(uname -m)\" = x86_64 && test -n \"${VITE_SITE_NAME:-}\" && test -n \"${VITE_SITE_LOGO:-}\" && npx --yes pnpm@8.15.0 install --frozen-lockfile --force && npx --yes pnpm@8.15.0 --workspace-concurrency=2 --filter homepage build && npx --yes pnpm@8.15.0 --workspace-concurrency=2 --filter blog-admin build:pro && npx --yes pnpm@8.15.0 --workspace-concurrency=1 --filter blog-frontend build:pro",
   "outputs": [
     "apps/homepage/dist",
     "apps/blog-admin/dist",
