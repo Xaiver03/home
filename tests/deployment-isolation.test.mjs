@@ -14,10 +14,13 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.match(localDeploy, /DEPLOY_SITE_ID="personal-home"/);
   assert.match(localDeploy, /EXPECTED_REMOTE_DIR="\/opt\/home"/);
   assert.match(localDeploy, /verify_remote_target/);
-  assert.match(localDeploy, /deploy\.sh --skip-build/);
+  assert.match(localDeploy, /atomic_release\.py/);
+  assert.match(localDeploy, /ATOMIC_RELEASE_RUNNER_SHA256/);
+  assert.match(localDeploy, /atomic-release-policy\.json/);
+  assert.match(localDeploy, /--recipe-commit/);
   assert.match(localDeploy, /COPYFILE_DISABLE=1 tar/);
   assert.match(localDeploy, /--no-xattrs/);
-  assert.match(localDeploy, /--no-overwrite-dir/);
+  assert.doesNotMatch(localDeploy, /bash deploy\.sh/);
 
   assert.match(serverDeploy, /DEPLOY_SITE_ID="personal-home"/);
   assert.match(serverDeploy, /REPO_DIR="\/opt\/home"/);
@@ -37,7 +40,7 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
 
   assert.match(workflow, /scripts\/deploy-local\.sh --prepare/);
   assert.match(workflow, /scripts\/deploy-local\.sh --onlyapply/);
-  assert.match(workflow, /LINUXDEV_SSH_PRIVATE_KEY/);
+  assert.match(workflow, /HOME_RECIPE_COMMIT/);
   assert.match(workflow, /operation/);
   assert.match(workflow, /home-production-ssh-preflight/);
   assert.match(workflow, /ssh-keygen -y -f/);
@@ -47,7 +50,7 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.doesNotMatch(workflow, /\/opt\/x-creative-team/);
 });
 
-test('personal-site local deploy rejects the company directory before connecting', () => {
+test('personal-site local deploy requires an explicit operation before connecting', () => {
   const result = spawnSync('bash', ['scripts/deploy-local.sh'], {
     cwd: new URL('../', import.meta.url),
     encoding: 'utf8',
@@ -59,6 +62,6 @@ test('personal-site local deploy rejects the company directory before connecting
     },
   });
 
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /个人站只能部署到 \/opt\/home/);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /默认不构建或部署/);
 });

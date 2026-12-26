@@ -12,22 +12,34 @@ REMOTE_DIR="${DEPLOY_REMOTE_DIR:-$EXPECTED_REMOTE_DIR}"
 MODE="normal"
 ARTIFACT_DIR=""
 RELEASE_COMMIT=""
+RECIPE_COMMIT=""
+DRY_RUN=false
 for arg in "$@"; do
   case "$arg" in
     --prepare) MODE="prepare" ;;
     --onlyapply) MODE="onlyapply" ;;
     --artifact-dir=*) ARTIFACT_DIR="${arg#*=}" ;;
     --commit=*) RELEASE_COMMIT="${arg#*=}" ;;
+    --recipe-commit=*) RECIPE_COMMIT="${arg#*=}" ;;
+    --dry-run) DRY_RUN=true ;;
+    *) echo "未知参数：$arg" >&2; exit 2 ;;
   esac
 done
 
+if [[ "$MODE" == "normal" ]]; then
+  echo "默认不构建或部署；请显式使用 --prepare 或 --onlyapply。" >&2
+  exit 2
+fi
+
 if [[ "$MODE" == "prepare" ]]; then
   COMMIT="${RELEASE_COMMIT:-$(git -C "$ROOT_DIR" rev-parse HEAD)}"
+  RECIPE_COMMIT="${RECIPE_COMMIT:-$COMMIT}"
+  [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$RECIPE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "拒绝：commit 与 recipe-commit 必须是完整 SHA" >&2; exit 1; }
   COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
   RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
   PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
   echo "==> Linuxdev 预构建 home commit=$COMMIT"
-  exec python3 "$RUNNER" build --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --host "${REMOTE_BUILD_HOST:-linux-dev-oob}"
+  exec python3 "$RUNNER" build --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --profile-commit "$RECIPE_COMMIT" --host "${REMOTE_BUILD_HOST:-linux-dev-oob}"
 fi
 if [[ "$MODE" == "onlyapply" && -z "$ARTIFACT_DIR" ]]; then
   echo "--onlyapply 必须同时提供 --artifact-dir=/path/to/verified-artifact" >&2
@@ -43,11 +55,16 @@ if [[ "$MODE" == "onlyapply" ]]; then
     echo "拒绝：--onlyapply 必须绑定完整 40 位提交（--commit=...）。" >&2
     exit 1
   fi
+  RECIPE_COMMIT="${RECIPE_COMMIT:-$COMMIT}"
+  if [[ ! "$RECIPE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "拒绝：--onlyapply 的 recipe commit 必须是完整 40 位提交。" >&2
+    exit 1
+  fi
   COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
   RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
   PROFILE="$ROOT_DIR/deploy/remote-build-web.json"
   MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
-  python3 "$RUNNER" verify-artifact --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" \
+  python3 "$RUNNER" verify-artifact --root "$ROOT_DIR" --commit "$COMMIT" --profile "$PROFILE" --profile-commit "$RECIPE_COMMIT" \
     --artifact-dir "$ARTIFACT_DIR" --manifest "$MANIFEST" >/dev/null
 fi
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
@@ -96,8 +113,6 @@ if [[ -f "$marker" ]] && [[ "$(cat "$marker")" != "$site_id" ]]; then
   echo "拒绝部署：目标目录属于另一个站点（$(cat "$marker")）。" >&2
   exit 1
 fi
-
-printf '%s\n' "$site_id" > "$marker"
 REMOTE_CHECK
 }
 
@@ -106,48 +121,38 @@ cd "$ROOT_DIR"
 echo "==> 校验个人站部署目标"
 verify_remote_target
 
-if [[ "$MODE" == "normal" ]]; then
-  echo "==> 构建 homepage"
-  pnpm --filter homepage build
-  echo "==> 构建 blog-admin"
-  pnpm --filter blog-admin build:pro
-  echo "==> 构建 blog-frontend"
-  pnpm --filter blog-frontend build:pro
-  echo "==> 检查后端测试"
-  pnpm --filter blog-api test
-else
-  for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
-    [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }
-  done
-  while IFS= read -r -d '' path; do
-    [[ -L "$path" ]] && { echo "拒绝：制品包含软链接：$path" >&2; exit 1; }
-  done < <(find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l -print0)
-  echo "==> 复用已验证 Linuxdev 制品：$ARTIFACT_DIR"
+: "${ATOMIC_RELEASE_RUNNER_REMOTE:?缺少 ATOMIC_RELEASE_RUNNER_REMOTE（受管 bundle 中的 atomic_release.py）}"
+: "${ATOMIC_RELEASE_RUNNER_SHA256:?缺少 ATOMIC_RELEASE_RUNNER_SHA256（受管 bundle 摘要）}"
+[[ "$ATOMIC_RELEASE_RUNNER_REMOTE" == /opt/xiaoli/shared-clients/*/scripts/atomic_release.py ]] || { echo "拒绝：receiver 必须来自受管 shared-clients bundle" >&2; exit 1; }
+[[ "$ATOMIC_RELEASE_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "拒绝：receiver SHA 不合法" >&2; exit 1; }
+POLICY="$ROOT_DIR/deploy/atomic-release-policy.json"
+POLICY_SHA256="da3627ff39177cef866e49b6cc3718bcf3e6421a285e9dc082a9f38b1f48cf9d"
+[[ "$(shasum -a 256 "$POLICY" | awk '{print $1}')" = "$POLICY_SHA256" ]] || { echo "拒绝：Home policy 摘要不符" >&2; exit 1; }
+for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
+  [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }
+done
+while IFS= read -r -d '' path; do
+  [[ -L "$path" ]] && { echo "拒绝：制品包含软链接：$path" >&2; exit 1; }
+done < <(find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l -print0)
+if [[ "$DRY_RUN" == true ]]; then
+  echo "[dry-run] 已验证 commit=$COMMIT recipe=$RECIPE_COMMIT artifact=$ARTIFACT_DIR；未上传、未切换、未重启"
+  exit 0
 fi
-
-echo "==> 单连接上传源码、构建产物并重启服务"
-if [[ "$MODE" == "onlyapply" ]]; then
-  COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output \
-    | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-      "tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build --artifact-only"
-else
-COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
-  --exclude='./.git' \
-  --exclude='./.env' \
-  --exclude='./.env.*' \
-  --exclude='*/.env' \
-  --exclude='*/.env.*' \
-  --exclude='._*' \
-  --exclude='*/._*' \
-  --exclude='./node_modules' \
-  --exclude='*/node_modules' \
-  --exclude='*/.nuxt' \
-  --exclude='*/logs' \
-  --exclude='database*.db' \
-  --exclude='*/database*.db' \
-  -C "$ROOT_DIR" . \
-  | ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-    "mkdir -p '$REMOTE_DIR' && tar --no-overwrite-dir -xzf - -C '$REMOTE_DIR' && cd '$REMOTE_DIR' && bash deploy.sh --skip-build --artifact-only"
-fi
-
-echo "本地上传部署完成。"
+COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
+RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
+MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
+RELEASE_DIR="/opt/home/.home-release"
+ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/home-release.XXXXXX.tar.gz")"
+trap 'unlink "$ARCHIVE" 2>/dev/null || true' EXIT
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$ARCHIVE" -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output
+SHA256="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
+ARTIFACT_ID="$(basename "$ARTIFACT_DIR")"
+REMOTE_ARCHIVE="$RELEASE_DIR/$ARTIFACT_ID-$SHA256.tar.gz"
+REMOTE_MANIFEST="$RELEASE_DIR/$ARTIFACT_ID.manifest.json"
+REMOTE_POLICY="$RELEASE_DIR/home-policy-$POLICY_SHA256.json"
+python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$ARCHIVE" --destination "$REMOTE_ARCHIVE" --sha256 "$SHA256"
+python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$MANIFEST" --destination "$REMOTE_MANIFEST" --sha256 "$(shasum -a 256 "$MANIFEST" | awk '{print $1}')"
+python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$POLICY" --destination "$REMOTE_POLICY" --sha256 "$POLICY_SHA256"
+ssh "${SSH_ARGS[@]}" "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
+  "set -euo pipefail; test \"\$(sudo -n sha256sum '$ATOMIC_RELEASE_RUNNER_REMOTE' | awk '{print \$1}')\" = '$ATOMIC_RELEASE_RUNNER_SHA256'; sudo -n python3 -I '$ATOMIC_RELEASE_RUNNER_REMOTE' apply --artifact-id '$ARTIFACT_ID' --archive '$REMOTE_ARCHIVE' --sha256 '$SHA256' --manifest '$REMOTE_MANIFEST' --policy '$REMOTE_POLICY' --policy-sha256 '$POLICY_SHA256'"
+echo "Home 制品已交由受管事务 receiver 应用：artifact=$ARTIFACT_ID"

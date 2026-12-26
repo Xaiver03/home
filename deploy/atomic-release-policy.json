@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "release_root": "/opt/home/.home-release",
+  "components": [
+    {
+      "name": "homepage",
+      "kind": "directory",
+      "live_path": "/opt/home/apps/homepage/dist",
+      "archive_prefix": "apps/homepage/dist"
+    },
+    {
+      "name": "blog-admin",
+      "kind": "directory",
+      "live_paths": [
+        "/opt/home/apps/blog-api/public/admin",
+        "/opt/home/apps/blog-api/public/mgmt"
+      ],
+      "archive_prefix": "apps/blog-admin/dist"
+    },
+    {
+      "name": "blog-frontend",
+      "kind": "directory",
+      "live_path": "/opt/home/apps/blog-frontend/.output",
+      "archive_prefix": "apps/blog-frontend/.output"
+    }
+  ],
+  "health_commands": [
+    ["pm2", "restart", "blog-frontend", "--update-env"],
+    ["curl", "--fail", "--silent", "--show-error", "--max-time", "10", "http://127.0.0.1:3004/blog/"]
+  ],
+  "health_components": ["blog-frontend"],
+  "rollback_commands": [
+    ["pm2", "restart", "blog-frontend", "--update-env"]
+  ]
+}
