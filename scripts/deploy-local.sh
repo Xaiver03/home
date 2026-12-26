@@ -126,7 +126,7 @@ verify_remote_target
 [[ "$ATOMIC_RELEASE_RUNNER_REMOTE" == /opt/xiaoli/shared-clients/*/scripts/atomic_release.py ]] || { echo "拒绝：receiver 必须来自受管 shared-clients bundle" >&2; exit 1; }
 [[ "$ATOMIC_RELEASE_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "拒绝：receiver SHA 不合法" >&2; exit 1; }
 POLICY="$ROOT_DIR/deploy/atomic-release-policy.json"
-POLICY_SHA256="da3627ff39177cef866e49b6cc3718bcf3e6421a285e9dc082a9f38b1f48cf9d"
+POLICY_SHA256="b7a1bf0abef3273c07199f557c73ce2e99bdc4d1d74469e48f76d479e2d9375d"
 [[ "$(shasum -a 256 "$POLICY" | awk '{print $1}')" = "$POLICY_SHA256" ]] || { echo "拒绝：Home policy 摘要不符" >&2; exit 1; }
 for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
   [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }
@@ -141,15 +141,15 @@ fi
 COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
 RUNNER="${REMOTE_BUILD_RUNNER:-$(cd "$(dirname "$COMMON_DIR")/../_shared/scripts" 2>/dev/null && pwd)/remote_build.py}"
 MANIFEST="${ARTIFACT_DIR%/*}/$(basename "$ARTIFACT_DIR").manifest.json"
-RELEASE_DIR="/opt/home/.home-release"
+RELEASE_DIR="/var/lib/xiaoli-releases/home"
 ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/home-release.XXXXXX.tar.gz")"
 trap 'unlink "$ARCHIVE" 2>/dev/null || true' EXIT
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$ARCHIVE" -C "$ARTIFACT_DIR" apps/homepage/dist apps/blog-admin/dist apps/blog-frontend/.output
 SHA256="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
 ARTIFACT_ID="$(basename "$ARTIFACT_DIR")"
-REMOTE_ARCHIVE="$RELEASE_DIR/$ARTIFACT_ID-$SHA256.tar.gz"
-REMOTE_MANIFEST="$RELEASE_DIR/$ARTIFACT_ID.manifest.json"
-REMOTE_POLICY="$RELEASE_DIR/home-policy-$POLICY_SHA256.json"
+REMOTE_ARCHIVE="$RELEASE_DIR/incoming/$ARTIFACT_ID-$SHA256.tar.gz"
+REMOTE_MANIFEST="$RELEASE_DIR/incoming/$ARTIFACT_ID.manifest.json"
+REMOTE_POLICY="$RELEASE_DIR/incoming/home-policy-$POLICY_SHA256.json"
 python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$ARCHIVE" --destination "$REMOTE_ARCHIVE" --sha256 "$SHA256"
 python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$MANIFEST" --destination "$REMOTE_MANIFEST" --sha256 "$(shasum -a 256 "$MANIFEST" | awk '{print $1}')"
 python3 "$(dirname "$RUNNER")/release_artifacts.py" sync --host "$DEPLOY_SSH_HOST" --source "$POLICY" --destination "$REMOTE_POLICY" --sha256 "$POLICY_SHA256"

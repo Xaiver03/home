@@ -17,10 +17,23 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.match(localDeploy, /atomic_release\.py/);
   assert.match(localDeploy, /ATOMIC_RELEASE_RUNNER_SHA256/);
   assert.match(localDeploy, /atomic-release-policy\.json/);
+  assert.match(localDeploy, /RELEASE_DIR="\/var\/lib\/xiaoli-releases\/home"/);
+  assert.match(localDeploy, /REMOTE_ARCHIVE="\$RELEASE_DIR\/incoming\//);
+  assert.match(localDeploy, /REMOTE_MANIFEST="\$RELEASE_DIR\/incoming\//);
+  assert.match(localDeploy, /REMOTE_POLICY="\$RELEASE_DIR\/incoming\//);
   assert.match(localDeploy, /--recipe-commit/);
   assert.match(localDeploy, /COPYFILE_DISABLE=1 tar/);
   assert.match(localDeploy, /--no-xattrs/);
   assert.doesNotMatch(localDeploy, /bash deploy\.sh/);
+
+  const policy = JSON.parse(await read('deploy/atomic-release-policy.json'));
+  assert.deepEqual(policy.release_root, '/var/lib/xiaoli-releases/home');
+  assert.deepEqual(policy.live_ownership, { uids: [0, 501, 1000], gids: [0, 1001] });
+  assert.deepEqual(policy.health_commands[0], [
+    'sudo', '-n', '-u', 'ubuntu', '-H', '/usr/bin/pm2',
+    'restart', 'blog-frontend', '--update-env',
+  ]);
+  assert.deepEqual(policy.rollback_commands[0], policy.health_commands[0]);
 
   assert.match(serverDeploy, /DEPLOY_SITE_ID="personal-home"/);
   assert.match(serverDeploy, /REPO_DIR="\/opt\/home"/);

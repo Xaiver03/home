@@ -1,6 +1,10 @@
 {
   "schema_version": 1,
-  "release_root": "/opt/home/.home-release",
+  "release_root": "/var/lib/xiaoli-releases/home",
+  "live_ownership": {
+    "uids": [0, 501, 1000],
+    "gids": [0, 1001]
+  },
   "components": [
     {
       "name": "homepage",
@@ -25,11 +29,11 @@
     }
   ],
   "health_commands": [
-    ["pm2", "restart", "blog-frontend", "--update-env"],
+    ["sudo", "-n", "-u", "ubuntu", "-H", "/usr/bin/pm2", "restart", "blog-frontend", "--update-env"],
     ["curl", "--fail", "--silent", "--show-error", "--max-time", "10", "http://127.0.0.1:3004/blog/"]
   ],
   "health_components": ["blog-frontend"],
   "rollback_commands": [
-    ["pm2", "restart", "blog-frontend", "--update-env"]
+    ["sudo", "-n", "-u", "ubuntu", "-H", "/usr/bin/pm2", "restart", "blog-frontend", "--update-env"]
   ]
 }
