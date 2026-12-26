@@ -32,6 +32,7 @@ fi
 ln -sfn "$NODE_ROOT/bin/node" "$BIN_ROOT/node"
 ln -sfn "$NODE_ROOT/bin/npm" "$BIN_ROOT/npm"
 ln -sfn "$NODE_ROOT/bin/npx" "$BIN_ROOT/npx"
+export PATH="$BIN_ROOT:$PATH"
 "$NODE_ROOT/bin/corepack" enable --install-directory "$BIN_ROOT"
 COREPACK_HOME="$CACHE_ROOT/corepack" "$BIN_ROOT/corepack" install --global pnpm@8.15.0 >/dev/null
 test "$("$BIN_ROOT/node" --version)" = "$NODE_VERSION"
