@@ -22,6 +22,11 @@ jobs:
     if: ${{ inputs.operation == 'preflight' }}
     runs-on: ubuntu-latest
     steps:
+      - name: 检出发布工具
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
       - name: 派生公钥与指纹
         env:
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -98,6 +103,7 @@ jobs:
             UserKnownHostsFile $known
             ProxyCommand ssh -F $config ci-jump
           EOF
+          SSH_CONFIG="$config" bash scripts/ci-bootstrap-linuxdev.sh ci-linux-dev
           ssh -F "$config" ci-linux-dev 'set -euo pipefail; test "$(id -un)" = xiaoli-home-build; test "$(node --version)" = v24.9.0; test "$(pnpm --version)" = 8.15.0; test -d "$HOME/.cache/xiaoli-remote-build/home"; test "$(sha256sum /opt/xiaoli/shared-clients/9f7aede996d6caffaa6523e1d6358a7c17ad7d95/scripts/remote_build.py | awk "{print \\$1}")" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478; python3 /opt/xiaoli/shared-clients/9f7aede996d6caffaa6523e1d6358a7c17ad7d95/scripts/remote_build.py --version'
           printf '%s\n' '{"schema_version":1,"purpose":"home-linuxdev-smoke","account":"xiaoli-home-build","node":"v24.9.0","pnpm":"8.15.0","client_sha256":"6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478","cache_root":"/home/xiaoli-home-build/.cache/xiaoli-remote-build/home"}' > "$RUNNER_TEMP/home-linuxdev-smoke.json"
       - name: 上传公开预检制品
@@ -211,6 +217,9 @@ jobs:
             StrictHostKeyChecking yes
             UserKnownHostsFile $RUNNER_TEMP/known_hosts
           EOF
+
+      - name: 配置 Linuxdev 专用 Node 工具链
+        run: bash scripts/ci-bootstrap-linuxdev.sh linux-dev-home
 
       - name: 获取固定 Linuxdev 客户端
         run: |
