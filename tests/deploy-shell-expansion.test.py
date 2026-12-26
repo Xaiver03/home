@@ -1,9 +1,11 @@
 """Exercise the real SSH command renderer with nonempty positional arguments."""
 import hashlib
+import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
+import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/deploy-local.sh'
@@ -34,6 +36,42 @@ class SshExpansionTest(unittest.TestCase):
         result = subprocess.run(['bash', '-c', prefix + fragment], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def function(self, name):
+        source = SCRIPT.read_text()
+        begin = source.index(name + "() {")
+        return source[begin:source.index("\n}", begin) + 2]
+
+    def test_receiver_path_is_a_full_commit_not_shell_text(self):
+        function = self.function("validate_atomic_runner")
+        valid = "/opt/xiaoli/shared-clients/" + "a" * 40 + "/scripts/atomic_release.py"
+        invalid = ["/opt/xiaoli/shared-clients/x'; printf INJECTED; echo '/scripts/atomic_release.py",
+                   valid.replace("a" * 40, "a" * 39), valid + "\n",
+                   valid.replace("a" * 40, "../escape")]
+        for value in [valid, *invalid]:
+            result = subprocess.run(['bash', '-c', function + "\nvalidate_atomic_runner"],
+                env={**os.environ, "ATOMIC_RELEASE_RUNNER_REMOTE": value,
+                     "ATOMIC_RELEASE_RUNNER_SHA256": DIGEST}, capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, value == valid, result.stderr)
+            self.assertNotIn("INJECTED", result.stdout)
+
+    def test_unsupported_transport_fails_before_ssh(self):
+        function = self.function("validate_sync_transport")
+        for key in ("DEPLOY_SSH_PORT", "DEPLOY_SSH_KEY"):
+            with tempfile.TemporaryDirectory() as temporary:
+                calls = Path(temporary) / "ssh-called"
+                env = {name: value for name, value in os.environ.items()
+                       if name not in ("DEPLOY_SSH_PORT", "DEPLOY_SSH_KEY")}
+                env.update({key: "unsupported", "DEPLOY_SSH_HOST": "fixture",
+                            "DEPLOY_SSH_USER": "ubuntu", "CALLS": str(calls)})
+                result = subprocess.run(['bash', '-c',
+                    'ssh(){ printf called >> "$CALLS"; return 93; };\n' + function + "\nvalidate_sync_transport"],
+                    env=env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(calls.exists(), "transport refusal must precede every SSH call")
+        source = SCRIPT.read_text()
+        if "\nverify_remote_target\n" in source:
+            self.assertLess(source.index("\nvalidate_sync_transport\n"), source.index("\nverify_remote_target\n"))
 
     def test_positional_arguments_cannot_enter_remote_checksum_program(self):
         rendered = self.rendered()

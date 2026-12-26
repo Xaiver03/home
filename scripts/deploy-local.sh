@@ -90,6 +90,19 @@ if [[ -n "${DEPLOY_SSH_KEY:-}" ]]; then
   SSH_ARGS+=(-i "$DEPLOY_SSH_KEY")
 fi
 
+validate_atomic_runner() {
+  : "${ATOMIC_RELEASE_RUNNER_REMOTE:?缺少受管 atomic_release.py 路径}"
+  : "${ATOMIC_RELEASE_RUNNER_SHA256:?缺少受管 atomic_release.py 摘要}"
+  [[ "$ATOMIC_RELEASE_RUNNER_REMOTE" =~ ^/opt/xiaoli/shared-clients/[0-9a-f]{40}/scripts/atomic_release[.]py$ ]] || {
+    echo "拒绝：receiver 路径必须绑定完整 source commit 目录。" >&2
+    exit 1
+  }
+  [[ "$ATOMIC_RELEASE_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] || {
+    echo "拒绝：receiver SHA 必须是完整 SHA-256。" >&2
+    exit 1
+  }
+}
+
 validate_sync_transport() {
   if [[ -n "${DEPLOY_SSH_PORT:-}" || -n "${DEPLOY_SSH_KEY:-}" ]]; then
     echo "拒绝：release_artifacts.sync 只接受 SSH alias，不能静默忽略 DEPLOY_SSH_PORT/DEPLOY_SSH_KEY。" >&2
@@ -133,14 +146,11 @@ REMOTE_CHECK
 
 cd "$ROOT_DIR"
 
+validate_atomic_runner
 validate_sync_transport
 echo "==> 校验个人站部署目标"
 verify_remote_target
 
-: "${ATOMIC_RELEASE_RUNNER_REMOTE:?缺少 ATOMIC_RELEASE_RUNNER_REMOTE（受管 bundle 中的 atomic_release.py）}"
-: "${ATOMIC_RELEASE_RUNNER_SHA256:?缺少 ATOMIC_RELEASE_RUNNER_SHA256（受管 bundle 摘要）}"
-[[ "$ATOMIC_RELEASE_RUNNER_REMOTE" == /opt/xiaoli/shared-clients/*/scripts/atomic_release.py ]] || { echo "拒绝：receiver 必须来自受管 shared-clients bundle" >&2; exit 1; }
-[[ "$ATOMIC_RELEASE_RUNNER_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "拒绝：receiver SHA 不合法" >&2; exit 1; }
 POLICY="$ROOT_DIR/deploy/atomic-release-policy.json"
 POLICY_SHA256="b7a1bf0abef3273c07199f557c73ce2e99bdc4d1d74469e48f76d479e2d9375d"
 [[ "$(shasum -a 256 "$POLICY" | awk '{print $1}')" = "$POLICY_SHA256" ]] || { echo "拒绝：Home policy 摘要不符" >&2; exit 1; }
