@@ -38,6 +38,11 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.match(workflow, /scripts\/deploy-local\.sh --prepare/);
   assert.match(workflow, /scripts\/deploy-local\.sh --onlyapply/);
   assert.match(workflow, /LINUXDEV_SSH_PRIVATE_KEY/);
+  assert.match(workflow, /operation/);
+  assert.match(workflow, /home-production-ssh-preflight/);
+  assert.match(workflow, /ssh-keygen -y -f/);
+  assert.match(workflow, /actions\/upload-artifact@v4/);
+  assert.doesNotMatch(workflow, /PRODUCTION_KEY.*GITHUB_ENV/);
   assert.doesNotMatch(workflow, /bash deploy\.sh(?! --skip-build --artifact-only)/);
   assert.doesNotMatch(workflow, /\/opt\/x-creative-team/);
 });

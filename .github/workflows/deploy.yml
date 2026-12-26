@@ -2,8 +2,67 @@ name: CD Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: '发布操作；preflight 只导出现有生产 SSH 公钥与指纹，不构建、不部署'
+        type: choice
+        options:
+          - release
+          - preflight
+        default: preflight
+        required: true
+      ref:
+        description: '要检查的 feature ref；留空使用当前 dispatch ref'
+        type: string
+        required: false
 
 jobs:
+  preflight:
+    name: Production SSH preflight (public metadata only)
+    if: ${{ inputs.operation == 'preflight' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Derive public key and fingerprint
+        env:
+          PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          RELEASE_REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$PRODUCTION_KEY"
+          key="$RUNNER_TEMP/production.key"
+          pub="$RUNNER_TEMP/production.pub"
+          out="$RUNNER_TEMP/home-production-ssh-preflight.json"
+          printf '%s\n' "$PRODUCTION_KEY" > "$key"
+          chmod 600 "$key"
+          ssh-keygen -y -f "$key" > "$pub"
+          chmod 644 "$pub"
+          fingerprint="$(ssh-keygen -lf "$pub" -E sha256 | awk '{print $2}')"
+          key_type="$(awk '{print $1}' "$pub")"
+          public_key="$(cat "$pub")"
+          python3 - "$out" "$RELEASE_REF" "$key_type" "$fingerprint" "$public_key" "$GITHUB_SHA" <<'PY'
+          import json, pathlib, sys
+          out, ref, key_type, fingerprint, public_key, workflow_sha = sys.argv[1:]
+          pathlib.Path(out).write_text(json.dumps({
+              'schema_version': 1,
+              'purpose': 'home-linuxdev-ssh-preflight',
+              'ref': ref,
+              'workflow_sha': workflow_sha,
+              'key_type': key_type,
+              'fingerprint': fingerprint,
+              'public_key': public_key,
+          }, ensure_ascii=False, sort_keys=True) + '\n')
+          PY
+          test "$(grep -c '^ssh-' "$out")" = 0
+          test "$(grep -c 'PRIVATE\|BEGIN OPENSSH' "$out")" = 0
+          chmod 644 "$out"
+      - name: Upload public preflight artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-production-ssh-preflight-${{ github.run_id }}
+          path: ${{ runner.temp }}/home-production-ssh-preflight.json
+          if-no-files-found: error
+
   test:
     name: Run Tests
     runs-on: ubuntu-latest
@@ -38,6 +97,7 @@ jobs:
 
   deploy:
     name: Prepare on Linuxdev and apply verified artifact
+    if: ${{ inputs.operation != 'preflight' }}
     runs-on: ubuntu-latest
     needs: test
 

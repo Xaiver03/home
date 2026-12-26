@@ -39,6 +39,7 @@ DEPLOY_SSH_KEY=... \
 - `.github/workflows/deploy.yml`：仅手动触发（`workflow_dispatch`），先运行 `pnpm test`，再 SSH 到服务器执行 `deploy.sh`。
 - GitHub Actions 中的 SSH 部署仅作为备用；默认不依赖服务器 `git pull`。
 - 本地默认部署完成后，必须验证线上页面状态码与关键交互。
+- `operation=preflight` 只从已有 `SSH_PRIVATE_KEY` 派生公钥和 SHA256 指纹并上传公开元数据；不会构建、连接 Linuxdev 或切换生产。`operation=release` 才进入固定提交的 Linuxdev prepare/onlyapply 链路。
 
 ### 8.4 Nginx 与 SSL
 
