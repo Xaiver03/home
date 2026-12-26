@@ -205,21 +205,23 @@ sleep 2
 
 # ---- Step 5: 重载反向代理 ----
 step "Step 5/6: 重载反向代理"
-if command -v nginx >/dev/null 2>&1; then
-  if nginx -t 2>&1 && nginx -s reload 2>&1; then
-    log "Nginx 重载成功"
+if systemctl is-active --quiet caddy-edge.service; then
+  # 生产由 caddy-edge.service 占用 80/443；普通 caddy.service 是停用的另一个实例。
+  # 先用同一二进制校验完整分片，再走 unit 的 ExecReload，避免误 reload 被 mask 的 caddy/nginx。
+  if sudo -n /usr/local/bin/caddy-edge validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
+    && sudo -n systemctl reload caddy-edge.service; then
+    log "Caddy Edge 校验并重载成功"
   else
-    warn "Nginx 重载失败，请检查配置"
+    error "Caddy Edge 校验或重载失败，未确认公网入口可用"
   fi
-elif command -v caddy >/dev/null 2>&1; then
-  # Caddy 直接 file_server 托管 homepage dist，静态文件更新无需重载；只在配置变更时重载。
-  if caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
-    log "Caddy 配置校验通过（静态产物变更无需重载）"
+elif systemctl is-active --quiet nginx.service && command -v nginx >/dev/null 2>&1; then
+  if sudo -n nginx -t 2>&1 && sudo -n systemctl reload nginx.service 2>&1; then
+    log "Nginx 校验并重载成功"
   else
-    warn "Caddy 配置校验失败，请检查 /etc/caddy/Caddyfile"
+    error "Nginx 校验或重载失败，未确认公网入口可用"
   fi
 else
-  warn "未找到 nginx 或 caddy，跳过反向代理重载"
+  error "未找到活动的 caddy-edge.service 或 nginx.service，拒绝在未确认公网入口的情况下完成部署"
 fi
 
 # ---- Step 6: 健康检查 ----

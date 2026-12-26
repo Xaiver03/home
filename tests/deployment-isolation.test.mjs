@@ -8,7 +8,7 @@ const read = (path) => readFile(new URL(path, rootUrl), 'utf8');
 
 test('personal-site deploy scripts are locked to /opt/home', async () => {
   const localDeploy = await read('scripts/deploy-local.sh');
-  const serverDeploys = await Promise.all([read('deploy.sh'), read('scripts/deploy.sh')]);
+  const [serverDeploy, wrapper] = await Promise.all([read('scripts/deploy.sh'), read('deploy.sh')]);
   const workflow = await read('.github/workflows/deploy.yml');
 
   assert.match(localDeploy, /DEPLOY_SITE_ID="personal-home"/);
@@ -19,16 +19,19 @@ test('personal-site deploy scripts are locked to /opt/home', async () => {
   assert.match(localDeploy, /--no-xattrs/);
   assert.match(localDeploy, /--no-overwrite-dir/);
 
-  for (const contents of serverDeploys) {
-    assert.match(contents, /DEPLOY_SITE_ID="personal-home"/);
-    assert.match(contents, /REPO_DIR="\/opt\/home"/);
-    assert.match(contents, /verify_deploy_target/);
-    const skipBuildIndex = contents.indexOf('if [ "$SKIP_BUILD" = true ]; then');
-    const fetchIndex = contents.indexOf('git fetch origin --quiet');
-    assert.ok(skipBuildIndex >= 0 && skipBuildIndex < fetchIndex, '本地上传模式必须在 Git 拉取前直接进入跳过分支');
-    assert.match(contents, /跳过 Git 同步和构建步骤/);
-    assert.doesNotMatch(contents, /\/opt\/x-creative-team/);
-  }
+  assert.match(serverDeploy, /DEPLOY_SITE_ID="personal-home"/);
+  assert.match(serverDeploy, /REPO_DIR="\/opt\/home"/);
+  assert.match(serverDeploy, /verify_deploy_target/);
+  const skipBuildIndex = serverDeploy.indexOf('if [ "$SKIP_BUILD" = true ]; then');
+  const fetchIndex = serverDeploy.indexOf('git fetch origin --quiet');
+  assert.ok(skipBuildIndex >= 0 && skipBuildIndex < fetchIndex, '本地上传模式必须在 Git 拉取前直接进入跳过分支');
+  assert.match(serverDeploy, /跳过 Git 同步和构建步骤/);
+  assert.match(serverDeploy, /caddy-edge\.service/);
+  assert.match(serverDeploy, /caddy-edge validate --config \/etc\/caddy\/Caddyfile --adapter caddyfile/);
+  assert.match(serverDeploy, /systemctl reload caddy-edge\.service/);
+  assert.match(serverDeploy, /未找到活动的 caddy-edge\.service 或 nginx\.service/);
+  assert.doesNotMatch(serverDeploy, /\/opt\/x-creative-team/);
+  assert.match(wrapper, /scripts\/deploy\.sh/);
 
   assert.match(workflow, /cd \/opt\/home/);
   assert.doesNotMatch(workflow, /\/opt\/x-creative-team/);
