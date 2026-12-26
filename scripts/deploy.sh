@@ -136,6 +136,16 @@ if [ -f "$REPO_DIR/.env.pro" ]; then
   set +a
 fi
 
+# 服务器旧 .env.pro 仍保留已过期的 xiangleideng.site；该域名已无 DNS，
+# 现行公开入口和仓库默认值都是 xaiverdeng.site。只在当前部署进程纠正公开
+# URL，不改写服务器环境文件，也不触碰邮件、数据库等私密配置。
+if [[ "${NUXT_PUBLIC_API_URL:-}" == https://xiangleideng.site* ]]; then
+  export NUXT_PUBLIC_API_URL="https://xaiverdeng.site/api"
+fi
+if [[ "${NUXT_PUBLIC_BASE_URL:-}" == https://xiangleideng.site* ]]; then
+  export NUXT_PUBLIC_BASE_URL="https://xaiverdeng.site"
+fi
+
 # 运行时环境变量会原样覆盖 nuxt.config 里经 normalizeApiUrl 处理过的 apiUrl，
 # 少 /api 时 SSR 会把接口当页面抓，文章详情页报「文章不存在」。
 if [ -z "${NUXT_PUBLIC_API_URL:-}" ] || ! printf '%s' "$NUXT_PUBLIC_API_URL" | grep -q '/api$'; then
