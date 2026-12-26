@@ -27,13 +27,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: 检出固定发布客户端
-        uses: actions/checkout@v7
-        with:
-          repository: Xiaoli-intelligence/_shared
-          ref: 92a08df679c6c96e6c5c7e71c77363f206874ddc
-          path: .release-shared
-
       - name: 派生公钥与指纹
         env:
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -73,10 +66,13 @@ jobs:
         env:
           JUMP_HOST: 101.34.250.109
           JUMP_PORT: 22
+          PRODUCTION_HOST: ${{ secrets.SSH_HOST }}
+          PRODUCTION_PORT: ${{ secrets.SSH_PORT || 22 }}
+          PRODUCTION_USER: ${{ secrets.SSH_USER }}
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          test -n "$JUMP_HOST" -a -n "$PRODUCTION_KEY"
+          test -n "$JUMP_HOST" -a -n "$PRODUCTION_HOST" -a -n "$PRODUCTION_USER" -a -n "$PRODUCTION_KEY"
           key="$RUNNER_TEMP/production.key"
           known="$RUNNER_TEMP/known_hosts"
           config="$RUNNER_TEMP/ssh_config"
@@ -89,6 +85,10 @@ jobs:
           jump_key="$(printf '%s\n' "$jump_line" | awk '{print $3}')"
           printf '%s %s %s\n' ci-jump "$jump_type" "$jump_key" > "$known"
           printf '%s\n' 'ci-linux-dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGQg3cJzuc1eH7VFSoGkKJRy/aw7U5zPxa3X23C2Ua6M' >> "$known"
+          production_line="$(ssh-keyscan -T 10 -p "$PRODUCTION_PORT" -t ed25519 "$PRODUCTION_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
+          test -n "$production_line"
+          test "$(printf '%s\n' "$production_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
+          printf 'production %s %s\n' "$(printf '%s\n' "$production_line" | awk '{print $2, $3}')" >> "$known"
           cat > "$config" <<EOF
           Host ci-jump
             HostName $JUMP_HOST
@@ -109,11 +109,21 @@ jobs:
             StrictHostKeyChecking yes
             UserKnownHostsFile $known
             ProxyCommand ssh -F $config ci-jump
+          Host production
+            HostName $PRODUCTION_HOST
+            User $PRODUCTION_USER
+            Port $PRODUCTION_PORT
+            IdentityFile $key
+            IdentitiesOnly yes
+            HostKeyAlias production
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $known
           EOF
           SSH_CONFIG="$config" bash scripts/ci-bootstrap-linuxdev.sh ci-linux-dev
           ssh -F "$config" ci-linux-dev 'set -euo pipefail; export PATH="$HOME/.local/bin:$PATH"; test "$(id -un)" = xiaoli-home-build; test "$(node --version)" = v24.9.0; test "$(pnpm --version)" = 8.15.0; test -d "$HOME/.cache/xiaoli-remote-build/home"'
-          test "$(sha256sum .release-shared/scripts/remote_build.py | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
-          python3 .release-shared/scripts/remote_build.py --version
+          scp -F "$config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$RUNNER_TEMP/remote_build.py"
+          test "$(sha256sum "$RUNNER_TEMP/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
+          python3 "$RUNNER_TEMP/remote_build.py" --version
           printf '%s\n' '{"schema_version":1,"purpose":"home-linuxdev-smoke","account":"xiaoli-home-build","node":"v24.9.0","pnpm":"8.15.0","client_sha256":"6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478","cache_root":"/home/xiaoli-home-build/.cache/xiaoli-remote-build/home"}' > "$RUNNER_TEMP/home-linuxdev-smoke.json"
       - name: 上传公开预检制品
         uses: actions/upload-artifact@v4
@@ -230,21 +240,15 @@ jobs:
       - name: 配置 Linuxdev 专用 Node 工具链
         run: bash scripts/ci-bootstrap-linuxdev.sh linux-dev-home
 
-      - name: 检出并校验固定发布客户端
-        uses: actions/checkout@v7
-        with:
-          repository: Xiaoli-intelligence/_shared
-          ref: 92a08df679c6c96e6c5c7e71c77363f206874ddc
-          path: .release-shared
-
-      - name: 校验固定发布客户端
+      - name: 获取并校验固定发布客户端
         run: |
           set -euo pipefail
-          test "$(sha256sum .release-shared/scripts/remote_build.py | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
+          scp -F "$HOME/.ssh/config" production:/opt/xiaoli/shared-clients/92a08df679c6c96e6c5c7e71c77363f206874ddc/scripts/remote_build.py "$RUNNER_TEMP/remote_build.py"
+          test "$(sha256sum "$RUNNER_TEMP/remote_build.py" | awk '{print $1}')" = 6ca8b3c8df62b0ccf84f9a60d506e9db586925f660f82a047a178c765792a478
 
       - name: Prepare fixed commit on Linuxdev
         env:
-          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
           REMOTE_BUILD_HOST: linux-dev-home
         run: |
           set -euo pipefail
@@ -266,7 +270,7 @@ jobs:
 
       - name: Apply only the verified artifact
         env:
-          REMOTE_BUILD_RUNNER: ${{ github.workspace }}/.release-shared/scripts/remote_build.py
+          REMOTE_BUILD_RUNNER: ${{ runner.temp }}/remote_build.py
           DEPLOY_SSH_HOST: production
           DEPLOY_SSH_USER: ${{ secrets.SSH_USER }}
           DEPLOY_SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
