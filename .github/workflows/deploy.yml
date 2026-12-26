@@ -18,11 +18,11 @@ on:
 
 jobs:
   preflight:
-    name: Production SSH preflight (public metadata only)
+    name: 生产 SSH 预检（仅公开元数据）
     if: ${{ inputs.operation == 'preflight' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Derive public key and fingerprint
+      - name: 派生公钥与指纹
         env:
           PRODUCTION_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           RELEASE_REF: ${{ inputs.ref || github.ref_name }}
@@ -56,7 +56,7 @@ jobs:
           test "$(grep -c '^ssh-' "$out")" = 0
           test "$(grep -c 'PRIVATE\|BEGIN OPENSSH' "$out")" = 0
           chmod 644 "$out"
-      - name: Upload public preflight artifact
+      - name: 上传公开预检制品
         uses: actions/upload-artifact@v4
         with:
           name: home-production-ssh-preflight-${{ github.run_id }}
