@@ -70,7 +70,7 @@ jobs:
           config="$RUNNER_TEMP/ssh_config"
           printf '%s\n' "$PRODUCTION_KEY" > "$key"
           chmod 600 "$key"
-          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk 'NF >= 3 {print; exit}')"
+          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
           test -n "$jump_line"
           test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
           jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
@@ -168,7 +168,7 @@ jobs:
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$PRODUCTION_KEY" > "$RUNNER_TEMP/production.key"
           chmod 600 "$RUNNER_TEMP/production.key"
-          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk 'NF >= 3 {print; exit}')"
+          jump_line="$(ssh-keyscan -T 10 -p "$JUMP_PORT" -t ed25519 "$JUMP_HOST" 2>/dev/null | awk '$1 !~ /^#/ && NF >= 3 {print; exit}')"
           test -n "$jump_line"
           test "$(printf '%s\n' "$jump_line" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = 'SHA256:cQ5ychsWjMKl3tQCOO6GGVLyHrZQ/Oa95lAF1zyo4SI'
           jump_type="$(printf '%s\n' "$jump_line" | awk '{print $2}')"
