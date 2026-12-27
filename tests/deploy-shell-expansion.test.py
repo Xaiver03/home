@@ -28,6 +28,7 @@ class SshExpansionTest(unittest.TestCase):
         source = SCRIPT.read_text()
         self.assertIn('find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l', source)
         self.assertIn('制品包含软链接', source)
+        self.assertIn('for i in $(seq 1 30)', json.dumps(policy))
 
     def rendered(self):
         source = SCRIPT.read_text()
