@@ -161,7 +161,7 @@ while IFS= read -r -d '' path; do
   [[ -L "$path" ]] && { echo "拒绝：制品包含软链接：$path" >&2; exit 1; }
 done < <(find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l -print0)
 if [[ "$DRY_RUN" == true ]]; then
-  echo "[dry-run] 已验证 commit=$COMMIT recipe=$RECIPE_COMMIT artifact=$ARTIFACT_DIR；未上传、未切换、未重启"
+  echo "[dry-run] 已验证 commit=${COMMIT} recipe=${RECIPE_COMMIT} artifact=${ARTIFACT_DIR}；未上传、未切换、未重启"
   exit 0
 fi
 COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"

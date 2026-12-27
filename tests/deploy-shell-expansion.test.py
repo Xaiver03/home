@@ -91,6 +91,14 @@ class SshExpansionTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), expected)
 
+    def test_dry_run_message_survives_fullwidth_punctuation_under_nounset(self):
+        source = SCRIPT.read_text()
+        line = next(line for line in source.splitlines() if '[dry-run] 已验证' in line)
+        command = 'set -u; COMMIT=' + 'a' * 40 + '; RECIPE_COMMIT=' + 'b' * 40 + '; ARTIFACT_DIR=/fixture/' + 'c' * 64 + '; ' + line.strip()
+        result = subprocess.run(['bash', '-c', command], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('/fixture/' + 'c' * 64, result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()
