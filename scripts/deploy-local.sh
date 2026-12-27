@@ -152,7 +152,7 @@ echo "==> 校验个人站部署目标"
 verify_remote_target
 
 POLICY="$ROOT_DIR/deploy/atomic-release-policy.json"
-POLICY_SHA256="b7a1bf0abef3273c07199f557c73ce2e99bdc4d1d74469e48f76d479e2d9375d"
+POLICY_SHA256="879a3610cb64da60a5118c5fa9c7c34f244de4462bba6b8dbf4e9e3a1e0a357c"
 [[ "$(shasum -a 256 "$POLICY" | awk '{print $1}')" = "$POLICY_SHA256" ]] || { echo "拒绝：Home policy 摘要不符" >&2; exit 1; }
 for required in apps/homepage/dist/index.html apps/blog-admin/dist/index.html apps/blog-frontend/.output/server/index.mjs; do
   [[ -f "$ARTIFACT_DIR/$required" ]] || { echo "制品缺失：$ARTIFACT_DIR/$required" >&2; exit 1; }

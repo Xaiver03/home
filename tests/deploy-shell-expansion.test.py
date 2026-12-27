@@ -1,5 +1,6 @@
 """Exercise the real SSH command renderer with nonempty positional arguments."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,15 @@ DIGEST = hashlib.sha256(b'fixture').hexdigest()
 
 
 class SshExpansionTest(unittest.TestCase):
+    def test_only_blog_frontend_opted_into_trusted_live_symlinks(self):
+        policy = json.loads((SCRIPT.parents[1] / 'deploy/atomic-release-policy.json').read_text())
+        flags = {component['name']: component.get('allow_internal_symlinks', False)
+                 for component in policy['components']}
+        self.assertEqual(flags, {'homepage': False, 'blog-admin': False, 'blog-frontend': True})
+        source = SCRIPT.read_text()
+        self.assertIn('find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l', source)
+        self.assertIn('制品包含软链接', source)
+
     def rendered(self):
         source = SCRIPT.read_text()
         start = source.rindex('ssh "${SSH_ARGS[@]}"')

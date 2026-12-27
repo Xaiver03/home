@@ -9,12 +9,14 @@
     {
       "name": "homepage",
       "kind": "directory",
+      "allow_internal_symlinks": false,
       "live_path": "/opt/home/apps/homepage/dist",
       "archive_prefix": "apps/homepage/dist"
     },
     {
       "name": "blog-admin",
       "kind": "directory",
+      "allow_internal_symlinks": false,
       "live_paths": [
         "/opt/home/apps/blog-api/public/admin",
         "/opt/home/apps/blog-api/public/mgmt"
@@ -24,6 +26,7 @@
     {
       "name": "blog-frontend",
       "kind": "directory",
+      "allow_internal_symlinks": true,
       "live_path": "/opt/home/apps/blog-frontend/.output",
       "archive_prefix": "apps/blog-frontend/.output"
     }
