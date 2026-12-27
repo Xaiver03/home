@@ -29,6 +29,31 @@ class SshExpansionTest(unittest.TestCase):
         self.assertIn('find "$ARTIFACT_DIR/apps/homepage/dist" "$ARTIFACT_DIR/apps/blog-admin/dist" "$ARTIFACT_DIR/apps/blog-frontend/.output" -type l', source)
         self.assertIn('制品包含软链接', source)
         self.assertIn('for i in $(seq 1 30)', json.dumps(policy))
+        self.assertIn("curl --noproxy '*'", json.dumps(policy))
+
+    def test_loopback_health_retries_first_failure_then_success_and_fails_closed(self):
+        policy = json.loads((SCRIPT.parents[1] / 'deploy/atomic-release-policy.json').read_text())
+        command = policy['health_commands'][1][2]
+        with tempfile.TemporaryDirectory() as temporary:
+            fake_bin = Path(temporary) / 'bin'
+            fake_bin.mkdir()
+            calls = Path(temporary) / 'calls'
+            fake_curl = fake_bin / 'curl'
+            fake_curl.write_text(
+                '#!/bin/sh\n'
+                'n=0; [ -f "$CALLS" ] && n=$(cat "$CALLS"); n=$((n+1)); printf "%s" "$n" > "$CALLS"\n'
+                '[ "$n" -ge "${PASS_AT:-999}" ]\n', encoding='utf-8')
+            fake_curl.chmod(0o755)
+            fast = command.replace('seq 1 30', 'seq 1 3').replace('sleep 1', 'sleep 0')
+            env = {**os.environ, 'PATH': str(fake_bin) + ':' + os.environ['PATH'], 'CALLS': str(calls), 'PASS_AT': '2'}
+            success = subprocess.run(['bash', '-c', fast], env=env, capture_output=True, text=True)
+            self.assertEqual(success.returncode, 0, success.stderr)
+            self.assertEqual(calls.read_text(), '2')
+            calls.unlink()
+            env['PASS_AT'] = '999'
+            failed = subprocess.run(['bash', '-c', fast], env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertEqual(calls.read_text(), '3')
 
     def rendered(self):
         source = SCRIPT.read_text()

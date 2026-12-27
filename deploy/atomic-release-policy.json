@@ -33,7 +33,7 @@
   ],
   "health_commands": [
     ["sudo", "-n", "-u", "ubuntu", "-H", "/usr/bin/pm2", "restart", "blog-frontend", "--update-env"],
-    ["bash", "-lc", "for i in $(seq 1 30); do curl --fail --silent --show-error --max-time 5 http://127.0.0.1:3004/blog/ >/dev/null && exit 0; sleep 1; done; exit 1"]
+    ["bash", "-lc", "for i in $(seq 1 30); do curl --noproxy '*' --fail --silent --show-error --max-time 5 http://127.0.0.1:3004/blog/ >/dev/null && exit 0; sleep 1; done; exit 1"]
   ],
   "health_components": ["blog-frontend"],
   "rollback_commands": [
