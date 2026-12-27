@@ -10,6 +10,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY_SITE_ID="personal-home"
 EXPECTED_REMOTE_DIR="/opt/home"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-$EXPECTED_REMOTE_DIR}"
+ATOMIC_RELEASE_SOURCE_COMMIT="b5c3ae23ef81ec21788a3f43c63e81ccc15299bc"
+ATOMIC_RELEASE_RUNNER_DEFAULT="/opt/xiaoli/shared-clients/${ATOMIC_RELEASE_SOURCE_COMMIT}/scripts/atomic_release.py"
+ATOMIC_RELEASE_RUNNER_SHA_DEFAULT="c0d50879bf0eb6418daee8bb1f32747d1e3cd6a05c5c064452773a9aeac69fda"
 MODE="normal"
 ARTIFACT_DIR=""
 RELEASE_COMMIT=""
@@ -91,8 +94,17 @@ if [[ -n "${DEPLOY_SSH_KEY:-}" ]]; then
 fi
 
 validate_atomic_runner() {
-  : "${ATOMIC_RELEASE_RUNNER_REMOTE:?缺少受管 atomic_release.py 路径}"
-  : "${ATOMIC_RELEASE_RUNNER_SHA256:?缺少受管 atomic_release.py 摘要}"
+  ATOMIC_RELEASE_RUNNER_REMOTE="${ATOMIC_RELEASE_RUNNER_REMOTE:-$ATOMIC_RELEASE_RUNNER_DEFAULT}"
+  ATOMIC_RELEASE_RUNNER_SHA256="${ATOMIC_RELEASE_RUNNER_SHA256:-$ATOMIC_RELEASE_RUNNER_SHA_DEFAULT}"
+  export ATOMIC_RELEASE_RUNNER_REMOTE ATOMIC_RELEASE_RUNNER_SHA256
+  [[ "$ATOMIC_RELEASE_RUNNER_REMOTE" = "$ATOMIC_RELEASE_RUNNER_DEFAULT" ]] || {
+    echo "拒绝：atomic runner 必须使用已审 source commit ${ATOMIC_RELEASE_SOURCE_COMMIT}。" >&2
+    exit 1
+  }
+  [[ "$ATOMIC_RELEASE_RUNNER_SHA256" = "$ATOMIC_RELEASE_RUNNER_SHA_DEFAULT" ]] || {
+    echo "拒绝：atomic runner SHA 不是已审版本。" >&2
+    exit 1
+  }
   [[ "$ATOMIC_RELEASE_RUNNER_REMOTE" =~ ^/opt/xiaoli/shared-clients/[0-9a-f]{40}/scripts/atomic_release[.]py$ ]] || {
     echo "拒绝：receiver 路径必须绑定完整 source commit 目录。" >&2
     exit 1

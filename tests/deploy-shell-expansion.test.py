@@ -14,6 +14,12 @@ DIGEST = hashlib.sha256(b'fixture').hexdigest()
 
 
 class SshExpansionTest(unittest.TestCase):
+    def test_atomic_runner_defaults_to_reviewed_shared_client(self):
+        source = SCRIPT.read_text()
+        self.assertIn('b5c3ae23ef81ec21788a3f43c63e81ccc15299bc', source)
+        self.assertIn('c0d50879bf0eb6418daee8bb1f32747d1e3cd6a05c5c064452773a9aeac69fda', source)
+        self.assertIn('ATOMIC_RELEASE_RUNNER_REMOTE="${ATOMIC_RELEASE_RUNNER_REMOTE:-$ATOMIC_RELEASE_RUNNER_DEFAULT}"', source)
+
     def test_only_blog_frontend_opted_into_trusted_live_symlinks(self):
         policy = json.loads((SCRIPT.parents[1] / 'deploy/atomic-release-policy.json').read_text())
         flags = {component['name']: component.get('allow_internal_symlinks', False)
@@ -54,14 +60,16 @@ class SshExpansionTest(unittest.TestCase):
 
     def test_receiver_path_is_a_full_commit_not_shell_text(self):
         function = self.function("validate_atomic_runner")
-        valid = "/opt/xiaoli/shared-clients/" + "a" * 40 + "/scripts/atomic_release.py"
+        valid = "/opt/xiaoli/shared-clients/b5c3ae23ef81ec21788a3f43c63e81ccc15299bc/scripts/atomic_release.py"
         invalid = ["/opt/xiaoli/shared-clients/x'; printf INJECTED; echo '/scripts/atomic_release.py",
-                   valid.replace("a" * 40, "a" * 39), valid + "\n",
-                   valid.replace("a" * 40, "../escape")]
+                   valid.replace("b5c3ae23ef81ec21788a3f43c63e81ccc15299bc", "b5c3ae23ef81ec21788a3f43c63e81ccc15299b"), valid + "\n",
+                   valid.replace("b5c3ae23ef81ec21788a3f43c63e81ccc15299bc", "../escape")]
         for value in [valid, *invalid]:
             result = subprocess.run(['bash', '-c', function + "\nvalidate_atomic_runner"],
                 env={**os.environ, "ATOMIC_RELEASE_RUNNER_REMOTE": value,
-                     "ATOMIC_RELEASE_RUNNER_SHA256": DIGEST}, capture_output=True, text=True)
+                     "ATOMIC_RELEASE_RUNNER_SHA256": "c0d50879bf0eb6418daee8bb1f32747d1e3cd6a05c5c064452773a9aeac69fda",
+                     "ATOMIC_RELEASE_RUNNER_DEFAULT": valid,
+                     "ATOMIC_RELEASE_RUNNER_SHA_DEFAULT": "c0d50879bf0eb6418daee8bb1f32747d1e3cd6a05c5c064452773a9aeac69fda"}, capture_output=True, text=True)
             self.assertEqual(result.returncode == 0, value == valid, result.stderr)
             self.assertNotIn("INJECTED", result.stdout)
 
